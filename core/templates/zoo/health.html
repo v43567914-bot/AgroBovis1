@@ -1,0 +1,134 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Здоровье и вакцинации{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Здоровье и вакцинации</h3>
+    <button type="button" class="btn btn-teal btn-sm"
+            data-bs-toggle="modal" data-bs-target="#addHealthModal">
+        Добавить запись
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        {% if records %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Дата</th>
+                        <th>Животное</th>
+                        <th>Тип</th>
+                        <th>Диагноз</th>
+                        <th>Препарат / доза</th>
+                        <th>След. дата</th>
+                        <th>Кто провёл</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td>{{ r.record_date|date:"d.m.Y" }}</td>
+                        <td>{{ r.animal.animal_id }}</td>
+                        <td>{{ r.get_record_type_display }}</td>
+                        <td>{{ r.diagnosis|default:"—" }}</td>
+                        <td>
+                            {% if r.medication %}{{ r.medication.name }}{% if r.dose %} ({{ r.dose }}){% endif %}
+                            {% elif r.medication_name %}{{ r.medication_name }}{% if r.dose %} ({{ r.dose }}){% endif %}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>{{ r.next_due_date|date:"d.m.Y"|default:"—" }}</td>
+                        <td>{{ r.performed_by.username|default:"—" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Записей здоровья пока нет.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal fade" id="addHealthModal" tabindex="-1" aria-labelledby="addHealthModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post" action="{% url 'health' %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addHealthModalLabel">Запись здоровья</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Животное *</label>
+                            <select name="animal" class="form-select" required>
+                                <option value="">— выберите —</option>
+                                {% for a in animals %}
+                                <option value="{{ a.animal_id }}">{{ a.animal_id }}{% if a.group %} ({{ a.group.group_name }}){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Тип записи *</label>
+                            <select name="record_type" class="form-select" required>
+                                <option value="treatment">Лечение</option>
+                                <option value="vaccination">Вакцинация</option>
+                                <option value="examination">Осмотр</option>
+                                <option value="diagnosis">Диагноз</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Дата *</label>
+                            <input type="date" name="record_date" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Следующая дата</label>
+                            <input type="date" name="next_due_date" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Диагноз/название</label>
+                            <input type="text" name="diagnosis" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Препарат (справочник)</label>
+                            <select name="medication" class="form-select">
+                                <option value="">— не выбран —</option>
+                                {% for m in medications %}
+                                <option value="{{ m.medication_id }}">{{ m.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Препарат (текст)</label>
+                            <input type="text" name="medication_name" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Доза</label>
+                            <input type="number" step="0.01" name="dose" class="form-control">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label">Способ введения</label>
+                            <input type="text" name="administration_route" class="form-control" placeholder="подкожно">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Примечания</label>
+                            <textarea name="notes" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-teal">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% include 'zoo/_pagination.html' %}
+{% endblock %}

@@ -1,0 +1,116 @@
+{# Часть страницы «Задания»: отчёты по отклонениям. Без extends. #}
+
+<form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <input type="hidden" name="tab" value="reports">
+    <div>
+        <label class="form-label small text-muted mb-1">Оператор</label>
+        <select name="operator" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Все операторы</option>
+            {% for op in operators %}
+            <option value="{{ op.username }}" {% if op.username == selected_operator %}selected{% endif %}>{{ op.get_full_name|default:op.username }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% if selected_operator %}
+    <a href="?tab=reports" class="btn btn-sm btn-outline-secondary">Сброс</a>
+    {% endif %}
+</form>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        {% if reports %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Задание</th>
+                        <th>Оператор</th>
+                        <th>План / Рецепт</th>
+                        <th>Секция</th>
+                        <th>Дата выполнения</th>
+                        <th>План (кг)</th>
+                        <th>Факт (кг)</th>
+                        <th>Отклонение, кг</th>
+                        <th>Отклонение, %</th>
+                        <th>Детали</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for task in reports %}
+                <tr>
+                    <td>#{{ task.task_id }}</td>
+                    <td>{{ task.operator_name }}</td>
+                    <td>{{ task.plan.recipe.recipe_name }}</td>
+                    <td>{{ task.plan.section.section_name }}</td>
+                    <td>{{ task.assigned_at|date:"d.m.Y H:i" }}</td>
+                    <td>{{ task.planned_total_kg|floatformat:1 }}</td>
+                    <td>
+                        {% if task.execution %}
+                            {{ task.actual_total_kg|floatformat:1 }}
+                        {% else %}
+                            <span class="text-muted">нет</span>
+                        {% endif %}
+                    </td>
+                    <td class="{% if task.deviation_kg is not None and task.deviation_kg > 0 %}text-danger{% elif task.deviation_kg is not None and task.deviation_kg < 0 %}text-success{% else %}text-muted{% endif %}">
+                        {% if task.deviation_kg is not None %}
+                            {{ task.deviation_kg|floatformat:1 }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td class="{% if task.deviation_pct is not None and task.deviation_pct > 0 %}text-danger{% elif task.deviation_pct is not None and task.deviation_pct < 0 %}text-success{% else %}text-muted{% endif %}">
+                        {% if task.deviation_pct is not None %}
+                            {{ task.deviation_pct|floatformat:1 }}%
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button class="btn btn-teal btn-sm" data-bs-toggle="collapse" data-bs-target="#details-{{ task.task_id }}">
+                            Показать
+                        </button>
+                    </td>
+                </tr>
+                <tr class="collapse" id="details-{{ task.task_id }}">
+                    <td colspan="10">
+                        <div class="card card-body">
+                            <h6>Состав загрузки:</h6>
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr><th>Корм</th><th>План (кг)</th><th>Факт (кг)</th><th>Отклонение, кг</th><th>Отклонение, %</th></tr>
+                                </thead>
+                                <tbody>
+                                {% for log in task.dispensing_logs_data %}
+                                <tr>
+                                    <td>{{ log.feed }}</td>
+                                    <td>{{ log.planned_kg|floatformat:1 }}</td>
+                                    <td>{{ log.actual_kg|floatformat:1 }}</td>
+                                    <td class="{% if log.deviation_kg > 0 %}text-danger{% else %}text-success{% endif %}">
+                                        {{ log.deviation_kg|floatformat:1 }}
+                                    </td>
+                                    <td class="{% if log.deviation_pct > 0 %}text-danger{% else %}text-success{% endif %}">
+                                        {{ log.deviation_pct|floatformat:1 }}%
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="text-muted">Нет записей загрузки</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                            {% if task.execution %}
+                            <p><strong>Время раздачи:</strong> {{ task.execution.start_time|date:"H:i" }} – {{ task.execution.end_time|date:"H:i" }}</p>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Нет завершённых заданий</p>
+        {% endif %}
+    </div>
+</div>
+
+{% include 'zoo/_pagination.html' %}

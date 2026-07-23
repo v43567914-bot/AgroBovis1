@@ -1,0 +1,254 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Ветеринария{% endblock %}
+
+{% block content %}
+{% if messages %}
+<div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}success{% endif %} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center py-3">
+                <h6 class="card-title mb-1 text-muted">Заданий ожидает</h6>
+                <h4 class="fw-bold mb-0">{{ tasks_pending }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center py-3">
+                <h6 class="card-title mb-1 text-muted">Заданий выполнено</h6>
+                <h4 class="fw-bold mb-0">{{ tasks_completed }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center py-3">
+                <h6 class="card-title mb-1 text-muted">Отчётов получено</h6>
+                <h4 class="fw-bold mb-0">{{ reports.count }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center py-3">
+                <h6 class="card-title mb-1 text-muted">Животных</h6>
+                <h4 class="fw-bold mb-0">{{ animals.count }}</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<ul class="nav nav-tabs zoo-tabs mb-3" id="vetTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tasks-tab" data-bs-toggle="tab" data-bs-target="#tasks-pane" type="button" role="tab" aria-controls="tasks-pane" aria-selected="true">Задания ветеринару</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="reports-tab" data-bs-toggle="tab" data-bs-target="#reports-pane" type="button" role="tab" aria-controls="reports-pane" aria-selected="false">Отчёты ветеринара</button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="tasks-pane" role="tabpanel" aria-labelledby="tasks-tab">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Задания ветеринару</h5>
+                <button type="button" class="btn btn-teal btn-sm"
+                        data-bs-toggle="modal" data-bs-target="#issueTaskModal">
+                    Выдать задание
+                </button>
+            </div>
+            <div class="card-body">
+                {% if tasks %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Животное</th>
+                                <th>Заголовок</th>
+                                <th>Тип</th>
+                                <th>Препарат / доза</th>
+                                <th>Срок</th>
+                                <th>Назначено</th>
+                                <th>Статус</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for t in tasks %}
+                            <tr>
+                                <td>{{ t.task_id }}</td>
+                                <td>{{ t.animal.animal_id|default:t.animal_tag }}</td>
+                                <td>{{ t.title }}</td>
+                                <td>{{ t.get_task_type_display }}</td>
+                                <td>
+                                    {% if t.medication_name %}{{ t.medication_name }}{% if t.dose %} ({{ t.dose }} кг){% endif %}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>{{ t.due_date|default:"—" }}</td>
+                                <td>{{ t.assigned_to.username|default:"—" }}</td>
+                                <td>
+                                    {% if t.status == 'pending' %}<span class="badge bg-warning text-dark">Ожидает</span>
+                                    {% elif t.status == 'in_progress' %}<span class="badge bg-info text-dark">В процессе</span>
+                                    {% elif t.status == 'completed' %}<span class="badge" style="background-color: #008080;">Завершено</span>
+                                    {% elif t.status == 'cancelled' %}<span class="badge bg-secondary">Отменено</span>
+                                    {% else %}{{ t.get_status_display }}{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">Задания не выдавались.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="reports-pane" role="tabpanel" aria-labelledby="reports-tab">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Отчёты ветеринара</h5>
+            </div>
+            <div class="card-body">
+                {% if reports %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Задание</th>
+                                <th>Животное</th>
+                                <th>Препарат / доза</th>
+                                <th>Результат</th>
+                                <th>Примечания</th>
+                                <th>Выполнено</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in reports %}
+                            <tr>
+                                <td>{{ r.report_id }}</td>
+                                <td>#{{ r.task.task_id }} {{ r.task.title }}</td>
+                                <td>{{ r.task.animal.animal_id|default:r.task.animal_tag }}</td>
+                                <td>
+                                    {% if r.medication_used %}{{ r.medication_used }}{% if r.dose %} ({{ r.dose }} кг){% endif %}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>
+                                    {% if r.result == 'success' %}<span class="badge" style="background-color: #008080;">Успешно</span>
+                                    {% elif r.result == 'failed' %}<span class="badge bg-danger">Неудачно</span>
+                                    {% elif r.result == 'partial' %}<span class="badge bg-warning text-dark">Частично</span>
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>{{ r.notes|default:"—" }}</td>
+                                <td>{{ r.performed_at|date:"d.m.Y H:i" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">Отчётов пока нет.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="issueTaskModal" tabindex="-1" aria-labelledby="issueTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form method="post" action="{% url 'vet_issue_task' %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="issueTaskModalLabel">Выдать задание ветеринару</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Животное *</label>
+                            <select name="animal" class="form-select" required>
+                                <option value="">— выберите —</option>
+                                {% for a in animals %}
+                                <option value="{{ a.animal_id }}">{{ a.animal_id }}{% if a.group %} ({{ a.group.group_name }}){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Ветеринар</label>
+                            <select name="assigned_to" class="form-select">
+                                <option value="">— не назначен —</option>
+                                {% for v in vets %}
+                                <option value="{{ v.id }}">{{ v.get_full_name|default:v.username }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Заголовок *</label>
+                            <input type="text" name="title" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Тип задания</label>
+                            <select name="task_type" class="form-select">
+                                <option value="insemination">Осеменение</option>
+                                <option value="vaccination">Вакцинация</option>
+                                <option value="examination">Осмотр</option>
+                                <option value="treatment">Лечение</option>
+                                <option value="other">Другое</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Описание</label>
+                            <textarea name="description" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Срок</label>
+                            <input type="datetime-local" name="due_date" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Локация</label>
+                            <input type="text" name="location" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Препарат</label>
+                            <input type="text" name="medication_name" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Доза</label>
+                            <input type="number" step="0.01" name="dose" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Способ введения</label>
+                            <input type="text" name="administration_route" class="form-control" placeholder="подкожно">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Приоритет</label>
+                            <input type="number" step="0.1" name="priority" class="form-control" placeholder="5.0">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-teal">Отправить в приложение</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% include 'zoo/_pagination.html' %}
+{% endblock %}

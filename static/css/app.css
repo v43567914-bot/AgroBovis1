@@ -1,0 +1,107 @@
+/* AgroBovis — кастомные стили приложения (вынесены из base.html) */
+
+.wrapper { display: flex; width: 100%; }
+.sidebar {
+    min-width: 260px; max-width: 260px;
+    background: #20B2AA; color: white;
+    transition: all 0.3s; min-height: 100vh;
+    padding-top: 20px;
+}
+.sidebar.active { margin-left: -260px; }
+.sidebar .sidebar-header {
+    background: #008080; padding: 20px;
+    text-align: center; font-size: 1.5rem; font-weight: bold;
+    border-bottom: 1px solid #00a0a0;
+}
+.sidebar ul li a { padding: 10px 20px; display: block; color: white; text-decoration: none; }
+.sidebar ul li a:hover { background: #008080; }
+.content { width: 100%; padding: 20px; }
+.top-navbar {
+    background: #008080; padding: 10px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-radius: 8px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;
+}
+.top-navbar .btn-outline-light { border-color: white; color: white; }
+.top-navbar .btn { border: 1px solid rgba(255, 255, 255, 0.7); }
+
+/* Хлебные крошки в шапке */
+.top-navbar .breadcrumb-item a { color: rgba(255,255,255,0.85); text-decoration: none; }
+.top-navbar .breadcrumb-item a:hover { color: #fff; text-decoration: underline; }
+.top-navbar .breadcrumb-item.active { color: #fff; }
+.top-navbar .breadcrumb-item + .breadcrumb-item::before { color: rgba(255,255,255,0.5); }
+.btn-teal { background-color: #008080; border-color: #008080; color: white; }
+.btn-teal:hover { background-color: #006666; border-color: #006666; color: white; }
+.btn-outline-teal { border-color: #008080; color: #008080; }
+.btn-outline-teal:hover { background-color: #008080; color: white; }
+.btn-delete-teal { background-color: #008080; border-color: #008080; color: red !important; }
+.btn-delete-teal:hover { background-color: #006666; border-color: #006666; color: red !important; }
+#sidebarCollapse {
+    background-color: #008080; border: 1px solid rgba(255,255,255,0.3);
+    color: white; font-size: 1.2rem; padding: 6px 12px; border-radius: 5px;
+}
+#sidebarCollapse:hover { background-color: #006666; }
+
+h1, h2, h3, h4, h5, h6,
+p, li, label, th, td, a, span, strong,
+.btn, .alert, .form-label, .form-select, .form-control,
+.nav-link, .dropdown-item, .breadcrumb-item, .card-title, .card-text {
+    overflow: visible !important;
+    white-space: normal !important;
+    text-overflow: clip !important;
+}
+
+.sidebar *, .top-navbar * {
+    overflow: visible !important;
+    text-overflow: clip !important;
+}
+
+.sidebar ul ul {
+    padding-left: 25px;
+    background-color: rgba(0,0,0,0.05);
+}
+.menu-toggle {
+    font-size: 12px; margin-left: 5px;
+    display: inline-block; transition: transform 0.2s;
+}
+[aria-expanded="true"] .menu-toggle { transform: rotate(180deg); }
+
+/* Активный пункт бокового меню */
+.sidebar ul li a.active {
+    background: #006666;
+    font-weight: 600;
+    border-left: 4px solid #ffffff;
+    padding-left: 16px;
+}
+
+/* Единый стиль внутристраничных вкладок (nav-tabs) */
+.zoo-tabs {
+    border-bottom: 2px solid #cdeaea;
+}
+.zoo-tabs .nav-link {
+    color: #008080;
+    border: none;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    font-weight: 500;
+    padding: 0.6rem 1rem;
+    background: transparent;
+}
+.zoo-tabs .nav-link:hover {
+    border-bottom-color: #80cbc4;
+    color: #006666;
+}
+.zoo-tabs .nav-link.active {
+    color: #006666;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid #008080;
+}
+
+/* Утилита teal-фона (аналог Bootstrap bg-*, отсутствующий в палитре) */
+.bg-teal { background-color: #008080 !important; }
+
+/* Выделение строки таблицы по клику (table-interactivity.js) */
+.table tbody tr.selected {
+    background-color: #e0f2f1;
+    box-shadow: inset 3px 0 0 #008080;
+}

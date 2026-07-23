@@ -1,0 +1,147 @@
+{# Часть страницы «Задания»: назначение и активные задания. Без extends. #}
+{% load zoo_extras %}
+
+<div class="card">
+    <div class="card-header bg-white border-0">
+        <h5 class="mb-0">Назначить задание</h5>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="task">
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">План кормления *</label>
+                    <select name="plan" required class="form-select" id="planSelect">
+                        <option value="">Выберите план</option>
+                        {% for plan in plans %}
+                        <option value="{{ plan.plan_id }}">
+                            {{ plan.section.section_name }} – {{ plan.recipe.recipe_name }} ({{ plan.date|date:"d.m.Y" }})
+                            {% with assigned=assigned_by_plan|get_item:plan.plan_id %}
+                            {% if assigned %}— уже: {% for a in assigned %}{{ a }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+                            {% endwith %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    {% if not plans %}
+                    <small class="text-muted">Нет доступных планов на сегодня</small>
+                    {% endif %}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Оператор *</label>
+                    <select name="operator" required class="form-select">
+                        <option value="">Выберите оператора</option>
+                        {% for op in operators %}
+                        <option value="{{ op.username }}">{{ op.get_full_name|default:op.username }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if not operators %}
+                    <small class="text-muted">Нет операторов</small>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Миксер (опционально)</label>
+                    <select name="mixer" class="form-select">
+                        <option value="">Не назначен</option>
+                        {% for mixer in mixers %}
+                        <option value="{{ mixer.mixer_id }}">{{ mixer.mixer_name }} ({{ mixer.capacity_kg }} кг)</option>
+                        {% endfor %}
+                    </select>
+                    {% if not mixers %}
+                    <small class="text-muted">Нет доступных миксеров</small>
+                    {% endif %}
+                </div>
+            </div>
+            <button type="submit" class="btn btn-teal">Назначить задание</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Все задания</h5>
+        <span class="badge bg-teal">{{ page_obj.paginator.count }} шт.</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>#ID</th>
+                        <th>Рацион</th>
+                        <th>Дата</th>
+                        <th>Оператор</th>
+                        <th>Миксер</th>
+                        <th>Кол-во животных</th>
+                        <th>Статус</th>
+                        <th>Назначено</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for task in tasks %}
+                    <tr>
+                        <td><strong>#{{ task.task_id }}</strong></td>
+                        <td>{{ task.plan.recipe.recipe_name }}</td>
+                        <td>{{ task.plan.date|date:"d.m.Y" }}</td>
+                        <td>{{ task.operator_name }}</td>
+                        <td>{{ task.mixer.mixer_name|default:"-" }}</td>
+                        <td>{{ task.plan.head_count }}</td>
+                        <td>
+                            {% if task.status == 'pending' %}
+                                <span class="badge bg-warning">Ожидает</span>
+                            {% elif task.status == 'in_progress' %}
+                                <span class="badge bg-info">В процессе</span>
+                            {% elif task.status == 'completed' %}
+                                <span class="badge bg-success">Завершено</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Отменено</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted">{{ task.assigned_at|date:"d.m.Y H:i" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">
+                            <div class="mx-auto" style="font-size: 2rem;">📋</div>
+                            <div class="mt-2">Нет заданий</div>
+                            <small class="text-muted">Создайте план кормления и назначьте задание оператору</small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% include 'zoo/_pagination.html' %}
+
+<script>
+// Блокируем выбор оператора, уже назначенного на выбранный план
+// (один оператор не может получить одно и то же задание дважды).
+(function () {
+    var planSelect = document.getElementById('planSelect');
+    var opSelect = document.querySelector('select[name="operator"]');
+    if (!planSelect || !opSelect) return;
+
+    var assignedByPlan = JSON.parse(document.getElementById('assignedByPlanData').textContent);
+
+    function syncOperators() {
+        var planId = planSelect.value;
+        var assigned = assignedByPlan[planId] || [];
+        Array.prototype.forEach.call(opSelect.options, function (opt) {
+            if (!opt.value) return;
+            opt.disabled = assigned.indexOf(opt.value) !== -1;
+        });
+        if (assigned.indexOf(opSelect.value) !== -1) {
+            opSelect.value = '';
+        }
+    }
+
+    planSelect.addEventListener('change', syncOperators);
+    syncOperators();
+})();
+</script>
+{{ assigned_by_plan|json_script:"assignedByPlanData" }}

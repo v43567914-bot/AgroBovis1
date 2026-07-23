@@ -1,0 +1,86 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Поиск — AgroBovis{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h4 class="mb-3">Глобальный поиск</h4>
+
+    {% if not query %}
+        <div class="alert alert-info">Введите запрос в строке поиска вверху (животное, задание или корм).</div>
+    {% else %}
+        <p class="text-muted">Результаты по запросу: <strong>{{ query }}</strong></p>
+
+        {% if results %}
+            {% if results.animals %}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white"><strong>Животные</strong> ({{ results.animals|length }})</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>ID</th><th>Группа</th><th>Секция</th><th>Статус</th></tr></thead>
+                        <tbody>
+                        {% for a in results.animals %}
+                            <tr>
+                                <td><a href="{% url 'breeding' %}">{{ a.animal_id }}</a></td>
+                                <td>{{ a.group.group_name|default:"—" }}</td>
+                                <td>{{ a.section.section_name|default:"—" }}</td>
+                                <td>{{ a.get_status_display }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if results.tasks %}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white"><strong>Задания</strong> ({{ results.tasks|length }})</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>#</th><th>Рецепт</th><th>Оператор</th><th>Статус</th></tr></thead>
+                        <tbody>
+                        {% for t in results.tasks %}
+                            <tr>
+                                <td><a href="{% url 'tasks' %}">{{ t.task_id }}</a></td>
+                                <td>{{ t.plan.recipe.recipe_name }}</td>
+                                <td>{{ t.operator_name }}</td>
+                                <td>{{ t.get_status_display }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if results.batches %}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white"><strong>Партии кормов</strong> ({{ results.batches|length }})</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Корм</th><th>Склад</th><th>Остаток, кг</th></tr></thead>
+                        <tbody>
+                        {% for b in results.batches %}
+                            <tr>
+                                <td>{{ b.feed.feed_name }}</td>
+                                <td>{{ b.warehouse.warehouse_name|default:"—" }}</td>
+                                <td>{{ b.remaining_kg }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if not results.animals and not results.tasks and not results.batches %}
+                <div class="alert alert-warning">Ничего не найдено.</div>
+            {% endif %}
+        {% else %}
+            <div class="alert alert-warning">Ничего не найдено по запросу «{{ query }}».</div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

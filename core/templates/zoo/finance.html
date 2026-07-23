@@ -1,0 +1,182 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Финансы{% endblock %}
+
+{% block content %}
+<h3 class="mb-3">Финансы</h3>
+
+<ul class="nav nav-tabs zoo-tabs mb-3" id="financeTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="milk-tab" data-bs-toggle="tab" data-bs-target="#milk-pane" type="button" role="tab" aria-controls="milk-pane" aria-selected="true">Продажа молока</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="livestock-tab" data-bs-toggle="tab" data-bs-target="#livestock-pane" type="button" role="tab" aria-controls="livestock-pane" aria-selected="false">Продажа скота</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="expense-tab" data-bs-toggle="tab" data-bs-target="#expense-pane" type="button" role="tab" aria-controls="expense-pane" aria-selected="false">Расходы</button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- Молоко -->
+    <div class="tab-pane fade show active" id="milk-pane" role="tabpanel" aria-labelledby="milk-tab">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Продажа молока</h5>
+                <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#milkModal">Добавить</button>
+            </div>
+            <div class="card-body">
+                {% if milk_sales %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Дата</th><th>Объём, кг</th><th>Цена/кг, руб</th><th>Сумма, руб</th><th>Покупатель</th><th>Контрагент</th></tr></thead>
+                        <tbody>
+                            {% for s in milk_sales %}
+                            <tr>
+                                <td>{{ s.date|date:"d.m.Y" }}</td>
+                                <td>{{ s.quantity_kg }}</td>
+                                <td>{{ s.price_per_kg_rub }}</td>
+                                <td>{{ s.total_rub }}</td>
+                                <td>{{ s.buyer|default:"—" }}</td>
+                                <td>{{ s.client.name|default:"—" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}<p class="text-muted">Продаж молока пока нет.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Скот -->
+    <div class="tab-pane fade" id="livestock-pane" role="tabpanel" aria-labelledby="livestock-tab">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Продажа скота</h5>
+                <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#livestockModal">Добавить</button>
+            </div>
+            <div class="card-body">
+                {% if livestock_sales %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Дата</th><th>Животное</th><th>Цена, руб</th><th>Покупатель</th><th>Контрагент</th></tr></thead>
+                        <tbody>
+                            {% for s in livestock_sales %}
+                            <tr>
+                                <td>{{ s.date|date:"d.m.Y" }}</td>
+                                <td>{{ s.animal.animal_id|default:s.animal_tag }}</td>
+                                <td>{{ s.price_rub }}</td>
+                                <td>{{ s.buyer|default:"—" }}</td>
+                                <td>{{ s.client.name|default:"—" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}<p class="text-muted">Продаж скота пока нет.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Расходы -->
+    <div class="tab-pane fade" id="expense-pane" role="tabpanel" aria-labelledby="expense-tab">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Расходы</h5>
+                <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#expenseModal">Добавить</button>
+            </div>
+            <div class="card-body">
+                {% if expenses %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Дата</th><th>Категория</th><th>Сумма, руб</th><th>Основание</th><th>Кто</th></tr></thead>
+                        <tbody>
+                            {% for e in expenses %}
+                            <tr>
+                                <td>{{ e.date|date:"d.m.Y" }}</td>
+                                <td>{{ e.get_category_display }}</td>
+                                <td>{{ e.amount_rub }}</td>
+                                <td>{{ e.note|default:"—" }}</td>
+                                <td>{{ e.created_by.username|default:"—" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}<p class="text-muted">Расходов пока нет.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модалки -->
+<div class="modal fade" id="milkModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{% url 'finance' %}">{% csrf_token %}
+            <input type="hidden" name="form_type" value="milk">
+            <div class="modal-header"><h5 class="modal-title">Продажа молока</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-3">
+                <div class="col-md-6"><label class="form-label">Дата *</label><input type="date" name="date" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Объём, кг *</label><input type="number" step="0.1" name="quantity_kg" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Цена/кг, руб *</label><input type="number" step="0.01" name="price_per_kg_rub" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Покупатель (текст)</label><input type="text" name="buyer" class="form-control"></div>
+                <div class="col-md-6"><label class="form-label">Покупатель (контрагент)</label>
+                    <select name="client" class="form-select"><option value="">— не выбран —</option>{% for cl in clients %}<option value="{{ cl.client_id }}">{{ cl.name }}</option>{% endfor %}</select>
+                </div>
+                <div class="col-12"><label class="form-label">Примечания</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button><button type="submit" class="btn btn-teal">Сохранить</button></div>
+        </form>
+    </div></div>
+</div>
+
+<div class="modal fade" id="livestockModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{% url 'finance' %}">{% csrf_token %}
+            <input type="hidden" name="form_type" value="livestock">
+            <div class="modal-header"><h5 class="modal-title">Продажа скота</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-3">
+                <div class="col-md-6"><label class="form-label">Животное</label>
+                    <select name="animal" class="form-select"><option value="">— не выбрано —</option>{% for a in animals %}<option value="{{ a.animal_id }}">{{ a.animal_id }}</option>{% endfor %}</select>
+                </div>
+                <div class="col-md-6"><label class="form-label">Тег/RFID (если без животного)</label><input type="text" name="animal_tag" class="form-control"></div>
+                <div class="col-md-6"><label class="form-label">Дата *</label><input type="date" name="date" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Цена, руб *</label><input type="number" step="0.01" name="price_rub" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Покупатель (текст)</label><input type="text" name="buyer" class="form-control"></div>
+                <div class="col-md-6"><label class="form-label">Покупатель (контрагент)</label>
+                    <select name="client" class="form-select"><option value="">— не выбран —</option>{% for cl in clients %}<option value="{{ cl.client_id }}">{{ cl.name }}</option>{% endfor %}</select>
+                </div>
+                <div class="col-12"><label class="form-label">Примечания</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button><button type="submit" class="btn btn-teal">Сохранить</button></div>
+        </form>
+    </div></div>
+</div>
+
+<div class="modal fade" id="expenseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{% url 'finance' %}">{% csrf_token %}
+            <input type="hidden" name="form_type" value="expense">
+            <div class="modal-header"><h5 class="modal-title">Расход</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-3">
+                <div class="col-md-6"><label class="form-label">Дата *</label><input type="date" name="date" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Категория *</label>
+                    <select name="category" class="form-select" required>
+                        <option value="feed">Корма</option><option value="veterinary">Ветеринария</option>
+                        <option value="labor">Труд/ЗП</option><option value="electricity">Электричество</option>
+                        <option value="fuel">Топливо</option><option value="supplies">Расходники</option>
+                        <option value="other">Прочее</option>
+                    </select>
+                </div>
+                <div class="col-md-6"><label class="form-label">Сумма, руб *</label><input type="number" step="0.01" name="amount_rub" class="form-control" required></div>
+                <div class="col-12"><label class="form-label">Основание</label><input type="text" name="note" class="form-control"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button><button type="submit" class="btn btn-teal">Сохранить</button></div>
+        </form>
+    </div></div>
+</div>
+
+{% include 'zoo/_pagination.html' %}
+{% endblock %}

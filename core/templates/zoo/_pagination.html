@@ -1,0 +1,26 @@
+{% load zoo_extras %}
+{% if page_obj.paginator.num_pages > 1 %}
+<nav aria-label="Навигация по страницам">
+  <ul class="pagination pagination-sm justify-content-center my-3 flex-wrap">
+    {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" href="?{% querystring page=1 %}">« В начало</a></li>
+      <li class="page-item"><a class="page-link" href="?{% querystring page=page_obj.previous_page_number %}">‹ Назад</a></li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">« В начало</span></li>
+      <li class="page-item disabled"><span class="page-link">‹ Назад</span></li>
+    {% endif %}
+
+    <li class="page-item active" aria-current="page">
+      <span class="page-link">Стр. {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+    </li>
+
+    {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" href="?{% querystring page=page_obj.next_page_number %}">Вперёд ›</a></li>
+      <li class="page-item"><a class="page-link" href="?{% querystring page=page_obj.paginator.num_pages %}">В конец »</a></li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">Вперёд ›</span></li>
+      <li class="page-item disabled"><span class="page-link">В конец »</span></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}

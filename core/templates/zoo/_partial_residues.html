@@ -1,0 +1,80 @@
+{# Часть страницы «Учёт кормления»: остатки в кормушках. Без extends. #}
+
+<div class="card">
+    <div class="card-header bg-white border-0">
+        <h5 class="mb-0">Остатки в кормушках</h5>
+    </div>
+    <div class="card-body">
+        <form method="post" id="residue-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="residue">
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label class="form-label">Секция</label>
+                    <select name="section_id" required class="form-select">
+                        <option value="">Выберите секцию</option>
+                        {% for section in sections %}
+                        <option value="{{ section.section_id }}">{{ section.section_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Дата</label>
+                    <input type="date" name="date" value="{{ today }}" required class="form-control">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Время кормления</label>
+                    <input type="time" name="feeding_time" required class="form-control">
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Остаток (кг)</label>
+                    <input type="number" step="0.1" name="residue_kg" required class="form-control" placeholder="0">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Причина (опционально)</label>
+                    <input type="text" name="notes" class="form-control" placeholder="Перекорм, несоответствие и т.д.">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-teal">
+                Сохранить остаток
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header bg-white border-0">
+        <h5 class="mb-0">Записи остатков</h5>
+        <span class="badge" style="background-color: #008080; color: white;">{{ residues.count }} записей</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Секция</th>
+                        <th>Дата</th>
+                        <th>Время</th>
+                        <th>Остаток (кг)</th>
+                        <th>Причина</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for residue in residues %}
+                    <tr>
+                        <td>{{ residue.section.section_name }}</td>
+                        <td>{{ residue.date|date:"d.m.Y" }}</td>
+                        <td>{{ residue.feeding_time|time:"H:i" }}</td>
+                        <td><strong>{{ residue.residue_kg|floatformat:1 }}</strong></td>
+                        <td>{{ residue.notes|default:"-" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted">Нет записей остатков</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

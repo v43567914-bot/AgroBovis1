@@ -1,0 +1,15 @@
+# Секреты и окружение
+.env
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+
+# Локальная БД и медиа
+db.sqlite3
+media/
+staticfiles/
+
+# Логи
+*.log

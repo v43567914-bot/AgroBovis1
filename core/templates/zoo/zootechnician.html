@@ -1,0 +1,539 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Кабинет зоотехника{% endblock %}
+
+{% block content %}
+{% if messages %}
+<div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}success{% endif %} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<ul class="nav nav-tabs zoo-tabs mb-3" id="zooTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview-pane" type="button" role="tab">Обзор</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="feeding-tab" data-bs-toggle="tab" data-bs-target="#feeding-pane" type="button" role="tab">Кормление</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="warehouse-tab" data-bs-toggle="tab" data-bs-target="#warehouse-pane" type="button" role="tab">Склад</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="animals-tab" data-bs-toggle="tab" data-bs-target="#animals-pane" type="button" role="tab">Животные</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="vet-tab" data-bs-toggle="tab" data-bs-target="#vet-pane" type="button" role="tab">Ветеринария</button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    {# ===================== ОБЗОР ===================== #}
+    <div class="tab-pane fade show active" id="overview-pane" role="tabpanel" aria-labelledby="overview-tab">
+        {{ feed_dates|json_script:"feed-dates-data" }}
+        {{ feed_totals|json_script:"feed-totals-data" }}
+        {{ milk_dates|json_script:"milk-dates-data" }}
+        {{ milk_totals|json_script:"milk-totals-data" }}
+        {{ deviation_dates|json_script:"deviation-dates-data" }}
+        {{ deviation_planned|json_script:"deviation-planned-data" }}
+        {{ deviation_actual|json_script:"deviation-actual-data" }}
+        {{ operator_performance|json_script:"operator-performance-data" }}
+
+        <div class="row g-4 mb-4">
+            <div class="col-md-3 col-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body text-center py-3">
+                        <h6 class="card-title mb-1 text-muted">Заданий оператору</h6>
+                        <h4 class="fw-bold mb-0">{{ task_assignments|length }}</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body text-center py-3">
+                        <h6 class="card-title mb-1 text-muted">Остатки в кормушках</h6>
+                        <h4 class="fw-bold mb-0">{{ residues|length }}</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body text-center py-3">
+                        <h6 class="card-title mb-1 text-muted">Партий кормов</h6>
+                        <h4 class="fw-bold mb-0">{{ batches|length }}</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body text-center py-3">
+                        <h6 class="card-title mb-1 text-muted">Групп животных</h6>
+                        <h4 class="fw-bold mb-0">{{ groups|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Расход кормов за 7 дней</h5></div>
+                    <div class="card-body" style="position: relative; height: 250px;"><canvas id="feedChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Удои за 7 дней</h5></div>
+                    <div class="card-body" style="position: relative; height: 250px;"><canvas id="milkChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Отклонение план/факт (кг)</h5></div>
+                    <div class="card-body" style="position: relative; height: 250px;"><canvas id="deviationChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Точность операторов, %</h5></div>
+                    <div class="card-body" style="position: relative; height: 250px;"><canvas id="operatorChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ===================== КОРМЛЕНИЕ ===================== #}
+    <div class="tab-pane fade" id="feeding-pane" role="tabpanel" aria-labelledby="feeding-tab">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0"><h5 class="mb-0">Задания оператору</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>ID</th><th>План/рецепт</th><th>Оператор</th><th>Статус</th><th>Назначено</th></tr></thead>
+                        <tbody>
+                        {% for t in task_assignments %}
+                        <tr>
+                            <td>{{ t.task_id }}</td>
+                            <td>{{ t.plan.recipe.recipe_name|default:"—" }}</td>
+                            <td>{% if t.operator %}{{ t.operator.username }}{% else %}{{ t.operator_name|default:"—" }}{% endif %}</td>
+                            <td>
+                                {% if t.status == 'pending' %}<span class="badge bg-warning text-dark">Ожидает</span>
+                                {% elif t.status == 'in_progress' %}<span class="badge bg-info text-dark">В процессе</span>
+                                {% elif t.status == 'completed' %}<span class="badge" style="background-color: #008080;">Завершено</span>
+                                {% else %}{{ t.status }}{% endif %}
+                            </td>
+                            <td>{{ t.assigned_at|date:"d.m.Y H:i" }}</td>
+                        </tr>
+                        {% empty %}<tr><td colspan="5" class="text-muted">Нет заданий.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0"><h5 class="mb-0">Планы кормления</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Дата</th><th>Секция</th><th>Рецепт</th><th>Голов</th><th>Миксер</th></tr></thead>
+                        <tbody>
+                        {% for p in plans %}
+                        <tr><td>{{ p.date }}</td><td>{{ p.section.section_name|default:"—" }}</td><td>{{ p.recipe.recipe_name }}</td><td>{{ p.head_count }}</td><td>{{ p.mixer }}</td></tr>
+                        {% empty %}<tr><td colspan="5" class="text-muted">Нет планов.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Рецепты</h5></div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead><tr><th>Рецепт</th><th>Ингредиентов</th><th>Автор</th></tr></thead>
+                                <tbody>
+                                {% for r in recipes %}
+                                <tr><td>{{ r.recipe_name }}</td><td>{{ r.ingredients.count }}</td><td>{{ r.author }}</td></tr>
+                                {% empty %}<tr><td colspan="3" class="text-muted">Нет рецептов.</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Расписание</h5></div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead><tr><th>Время</th><th>Секция</th><th>Доля</th></tr></thead>
+                                <tbody>
+                                {% for s in schedules %}
+                                <tr><td>{{ s.time_of_day }}</td><td>{{ s.section.section_name|default:"—" }}</td><td>{{ s.multiplier }}</td></tr>
+                                {% empty %}<tr><td colspan="3" class="text-muted">Нет расписания.</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0"><h5 class="mb-0">Остатки в кормушках</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Дата</th><th>Секция</th><th>Остаток, кг</th><th>Время</th></tr></thead>
+                        <tbody>
+                        {% for r in residues %}
+                        <tr><td>{{ r.date }}</td><td>{{ r.section.section_name|default:"—" }}</td><td>{{ r.residue_kg }}</td><td>{{ r.feeding_time }}</td></tr>
+                        {% empty %}<tr><td colspan="4" class="text-muted">Нет данных.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ===================== СКЛАД ===================== #}
+    <div class="tab-pane fade" id="warehouse-pane" role="tabpanel" aria-labelledby="warehouse-tab">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0"><h5 class="mb-0">Корма</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Корм</th><th>Тип</th><th>СВ, %</th><th>Цена, руб/кг</th></tr></thead>
+                        <tbody>
+                        {% for f in feeds %}
+                        <tr><td>{{ f.feed_name }}</td><td>{{ f.feed_type }}</td><td>{{ f.dry_matter_pct|default:"—" }}</td><td>{{ f.price_per_kg_rub|default:"—" }}</td></tr>
+                        {% empty %}<tr><td colspan="4" class="text-muted">Нет кормов.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Партии</h5></div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead><tr><th>Корм</th><th>Кол-во, кг</th><th>Приход</th></tr></thead>
+                                <tbody>
+                                {% for b in batches %}
+                                <tr><td>{{ b.feed.feed_name }}</td><td>{{ b.quantity_kg }}</td><td>{{ b.arrival_date }}</td></tr>
+                                {% empty %}<tr><td colspan="3" class="text-muted">Нет партий.</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Прогноз запасов</h5></div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead><tr><th>Корм</th><th>Остаток, кг</th><th>Уровень</th></tr></thead>
+                                <tbody>
+                                {% for f in forecasts %}
+                                <tr><td>{{ f.feed.feed_name }}</td><td>{{ f.current_stock_kg }}</td><td>{{ f.alert_level }}</td></tr>
+                                {% empty %}<tr><td colspan="3" class="text-muted">Нет прогнозов.</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0"><h5 class="mb-0">Движение по складу</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Дата</th><th>Корм</th><th>Операция</th><th>Кол-во, кг</th></tr></thead>
+                        <tbody>
+                        {% for t in transactions %}
+                        <tr><td>{{ t.timestamp|date:"d.m.Y H:i" }}</td><td>{{ t.batch.feed.feed_name|default:"—" }}</td><td>{{ t.operation }}</td><td>{{ t.quantity_kg }}</td></tr>
+                        {% empty %}<tr><td colspan="4" class="text-muted">Нет движений.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ===================== ЖИВОТНЫЕ ===================== #}
+    <div class="tab-pane fade" id="animals-pane" role="tabpanel" aria-labelledby="animals-tab">
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Группы</h5></div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead><tr><th>Группа</th><th>Голов</th><th>Сред. удой</th><th>Сред. вес</th></tr></thead>
+                                <tbody>
+                                {% for g in groups %}
+                                <tr><td>{{ g.group_name }}</td><td>{{ g.head_count }}</td><td>{{ g.avg_milk_kg|default:"—" }}</td><td>{{ g.avg_weight_kg|default:"—" }}</td></tr>
+                                {% empty %}<tr><td colspan="4" class="text-muted">Нет групп.</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0"><h5 class="mb-0">Надои по группам</h5></div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead><tr><th>Группа</th><th>Надоено, кг</th></tr></thead>
+                                <tbody>
+                                {% for m in milk_by_group %}
+                                <tr><td>{{ m.group__group_name|default:"—" }}</td><td>{{ m.total|floatformat:1 }}</td></tr>
+                                {% empty %}<tr><td colspan="2" class="text-muted">Нет данных.</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0"><h5 class="mb-0">Взвешивания</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Дата</th><th>Группа</th><th>Сред. вес, кг</th><th>Животных</th></tr></thead>
+                        <tbody>
+                        {% for w in weightings %}
+                        <tr><td>{{ w.date }}</td><td>{{ w.group.group_name|default:"—" }}</td><td>{{ w.avg_weight_kg }}</td><td>{{ w.total_weighting }}</td></tr>
+                        {% empty %}<tr><td colspan="4" class="text-muted">Нет данных.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ===================== ВЕТЕРИНАРИЯ ===================== #}
+    <div class="tab-pane fade" id="vet-pane" role="tabpanel" aria-labelledby="vet-tab">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Задания ветеринару</h5>
+                <button type="button" class="btn btn-teal btn-sm"
+                        data-bs-toggle="modal" data-bs-target="#issueTaskModal">Выдать задание</button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>ID</th><th>Животное</th><th>Заголовок</th><th>Тип</th><th>Препарат/доза</th><th>Статус</th></tr></thead>
+                        <tbody>
+                        {% for t in vet_tasks %}
+                        <tr>
+                            <td>{{ t.task_id }}</td>
+                            <td>{{ t.animal.animal_id|default:t.animal_tag }}</td>
+                            <td>{{ t.title }}</td>
+                            <td>{{ t.get_task_type_display }}</td>
+                            <td>{% if t.medication_name %}{{ t.medication_name }}{% if t.dose %} ({{ t.dose }} кг){% endif %}{% else %}—{% endif %}</td>
+                            <td>
+                                {% if t.status == 'pending' %}<span class="badge bg-warning text-dark">Ожидает</span>
+                                {% elif t.status == 'in_progress' %}<span class="badge bg-info text-dark">В процессе</span>
+                                {% elif t.status == 'completed' %}<span class="badge" style="background-color: #008080;">Завершено</span>
+                                {% else %}{{ t.get_status_display }}{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}<tr><td colspan="6" class="text-muted">Задания не выдавались.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0"><h5 class="mb-0">Отчёты ветеринара</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>ID</th><th>Задание</th><th>Животное</th><th>Препарат/доза</th><th>Результат</th><th>Дата</th></tr></thead>
+                        <tbody>
+                        {% for r in vet_reports %}
+                        <tr>
+                            <td>{{ r.report_id }}</td>
+                            <td>#{{ r.task.task_id }} {{ r.task.title }}</td>
+                            <td>{{ r.task.animal.animal_id|default:r.task.animal_tag }}</td>
+                            <td>{% if r.medication_used %}{{ r.medication_used }}{% if r.dose %} ({{ r.dose }} кг){% endif %}{% else %}—{% endif %}</td>
+                            <td>
+                                {% if r.result == 'success' %}<span class="badge" style="background-color: #008080;">Успешно</span>
+                                {% elif r.result == 'failed' %}<span class="badge bg-danger">Неудачно</span>
+                                {% elif r.result == 'partial' %}<span class="badge bg-warning text-dark">Частично</span>
+                                {% else %}—{% endif %}
+                            </td>
+                            <td>{{ r.performed_at|date:"d.m.Y H:i" }}</td>
+                        </tr>
+                        {% empty %}<tr><td colspan="6" class="text-muted">Отчётов пока нет.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="issueTaskModal" tabindex="-1" aria-labelledby="issueTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form method="post" action="{% url 'vet_issue_task' %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="issueTaskModalLabel">Выдать задание ветеринару</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Животное *</label>
+                            <select name="animal" class="form-select" required>
+                                <option value="">— выберите —</option>
+                                {% for a in animals %}
+                                <option value="{{ a.animal_id }}">{{ a.animal_id }}{% if a.group %} ({{ a.group.group_name }}){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Ветеринар</label>
+                            <select name="assigned_to" class="form-select">
+                                <option value="">— не назначен —</option>
+                                {% for v in vets %}<option value="{{ v.id }}">{{ v.get_full_name|default:v.username }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Заголовок *</label>
+                            <input type="text" name="title" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Тип задания</label>
+                            <select name="task_type" class="form-select">
+                                <option value="insemination">Осеменение</option>
+                                <option value="vaccination">Вакцинация</option>
+                                <option value="examination">Осмотр</option>
+                                <option value="treatment">Лечение</option>
+                                <option value="other">Другое</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Описание</label>
+                            <textarea name="description" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-6"><label class="form-label">Срок</label><input type="datetime-local" name="due_date" class="form-control"></div>
+                        <div class="col-md-6"><label class="form-label">Локация</label><input type="text" name="location" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label">Препарат</label><input type="text" name="medication_name" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label">Доза</label><input type="number" step="0.01" name="dose" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label">Способ введения</label><input type="text" name="administration_route" class="form-control" placeholder="подкожно"></div>
+                        <div class="col-md-6"><label class="form-label">Приоритет</label><input type="number" step="0.1" name="priority" class="form-control" placeholder="5.0"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-teal">Отправить в приложение</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
+<script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"><\/script>');</script>
+<script>
+(function() {
+    function readData(id, fallback) {
+        var el = document.getElementById(id);
+        if (!el) return fallback;
+        try { return JSON.parse(el.textContent); } catch (e) { return fallback; }
+    }
+    var feedDates = readData('feed-dates-data', []);
+    var feedTotals = readData('feed-totals-data', []);
+    var milkDates = readData('milk-dates-data', []);
+    var milkTotals = readData('milk-totals-data', []);
+    var deviationDates = readData('deviation-dates-data', []);
+    var deviationPlanned = readData('deviation-planned-data', []);
+    var deviationActual = readData('deviation-actual-data', []);
+    var operatorData = readData('operator-performance-data', []);
+
+    function labelsOrEmpty(dates) { return dates.length ? dates : ['Нет данных']; }
+
+    if (document.getElementById('feedChart')) {
+        new Chart(document.getElementById('feedChart'), {
+            type: 'bar',
+            data: { labels: labelsOrEmpty(feedDates),
+                datasets: [{ label: 'Расход кормов (кг)', data: feedDates.length ? feedTotals : [0], backgroundColor: '#20B2AA', borderColor: '#008080', borderWidth: 1, borderRadius: 5 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    if (document.getElementById('milkChart')) {
+        new Chart(document.getElementById('milkChart'), {
+            type: 'line',
+            data: { labels: labelsOrEmpty(milkDates),
+                datasets: [{ label: 'Удой (кг)', data: milkDates.length ? milkTotals : [0], backgroundColor: 'rgba(0,128,128,0.1)', borderColor: '#008080', borderWidth: 2, fill: true, tension: 0.3 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    if (document.getElementById('deviationChart')) {
+        new Chart(document.getElementById('deviationChart'), {
+            type: 'bar',
+            data: { labels: labelsOrEmpty(deviationDates),
+                datasets: [
+                    { label: 'План (кг)', data: deviationDates.length ? deviationPlanned : [0], backgroundColor: '#008080' },
+                    { label: 'Факт (кг)', data: deviationDates.length ? deviationActual : [0], backgroundColor: '#20B2AA' }
+                ] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    if (document.getElementById('operatorChart')) {
+        new Chart(document.getElementById('operatorChart'), {
+            type: 'bar',
+            data: { labels: operatorData.map(function(o) { return o.full_name || o.operator; }),
+                datasets: [{ label: 'Среднее отклонение, %', data: operatorData.map(function(o) { return o.avg_deviation_pct; }), backgroundColor: '#20B2AA', borderColor: '#008080', borderWidth: 1, borderRadius: 5 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+})();
+</script>
+{% endblock %}

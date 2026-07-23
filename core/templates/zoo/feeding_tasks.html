@@ -1,0 +1,17 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Задания{% endblock %}
+{% block page_title %}Задания операторам{% endblock %}
+
+{% block content %}
+{% with cur=request.resolver_match.url_name %}
+<nav class="nav nav-tabs zoo-tabs mb-3">
+    <li class="nav-item"><a class="nav-link{% if tab == 'tasks' %} active{% endif %}" href="?tab=tasks">Назначить / Активные</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab == 'reports' %} active{% endif %}" href="?tab=reports">Отчёты по отклонениям</a></li>
+</nav>
+{% endwith %}
+
+{% if tab == 'tasks' %}{% include 'zoo/_partial_tasks.html' %}{% endif %}
+{% if tab == 'reports' %}{% include 'zoo/_partial_reports.html' %}{% endif %}
+{% endblock %}

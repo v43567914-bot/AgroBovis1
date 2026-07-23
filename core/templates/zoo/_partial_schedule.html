@@ -1,0 +1,107 @@
+{# Часть страницы «Рационы и планы»: Расписание. Без extends — подключается через {% include %}. #}
+
+<div class="card">
+    <div class="card-header bg-white border-0">
+        <h5 class="mb-0">Добавить расписание кормления</h5>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="schedule">
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Секция</label>
+                    <select name="section" required class="form-select">
+                        <option value="">Выберите секцию</option>
+                        {% for section in sections %}
+                        <option value="{{ section.section_id }}">{{ section.section_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Рецепт</label>
+                    <select name="recipe" required class="form-select">
+                        <option value="">Выберите рецепт</option>
+                        {% for recipe in all_recipes %}
+                        <option value="{{ recipe.recipe_id }}">{{ recipe.recipe_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Время кормления</label>
+                    <input type="time" name="time" required class="form-control">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Доля от суточной нормы</label>
+                    <input type="number" step="0.1" name="multiplier" value="1.0" min="0.1" max="2.0" class="form-control">
+                    <small class="text-muted">1.0 = полная суточная норма, 0.5 = половина</small>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-teal">
+                Добавить в расписание
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Текущее расписание</h5>
+        <span class="badge" style="background-color: #008080; color: white;">{{ schedules.paginator.count }} шт.</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Секция</th>
+                        <th>Рецепт</th>
+                        <th>Время</th>
+                        <th>Доля нормы</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for schedule in schedules %}
+                    <tr>
+                        <td>{{ schedule.section.section_name }}</td>
+                        <td>{{ schedule.recipe.recipe_name }}</td>
+                        <td>
+                            <span class="badge bg-info">
+                                {% if schedule.time_of_day|time:"H:i" %}
+                                    {{ schedule.time_of_day|time:"H:i" }}
+                                {% else %}
+                                    {{ schedule.time_of_day }}
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td>
+                            {# Прогресс-бар с ограничением ширины 100% #}
+                            {% widthratio schedule.multiplier 1 100 as percent %}
+                            {% if percent > 100 %}{% widthratio 100 1 100 as display_percent %}{% else %}{% widthratio percent 1 100 as display_percent %}{% endif %}
+                            <div class="progress" style="height: 20px; width: 100px;">
+                                <div class="progress-bar bg-teal progress-bar-custom"
+                                     role="progressbar"
+                                     data-width="{{ display_percent }}"
+                                     aria-valuenow="{{ display_percent }}"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100">
+                                    {{ schedule.multiplier|floatformat:1 }}
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted">Нет расписаний</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% include 'zoo/_pagination.html' %}

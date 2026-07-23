@@ -1,0 +1,200 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Рационы и планы{% endblock %}
+{% block page_title %}Рационы и планы{% endblock %}
+
+{% block content %}
+{% with cur=request.resolver_match.url_name %}
+<nav class="nav nav-tabs zoo-tabs mb-3">
+    <li class="nav-item"><a class="nav-link{% if tab == 'recipes' %} active{% endif %}" href="?tab=recipes">Рецепты</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab == 'schedule' %} active{% endif %}" href="?tab=schedule">Расписание</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab == 'plans' %} active{% endif %}" href="?tab=plans">Планы</a></li>
+</nav>
+{% endwith %}
+
+{% if tab == 'recipes' %}{% include 'zoo/_partial_recipes.html' %}{% endif %}
+{% if tab == 'schedule' %}{% include 'zoo/_partial_schedule.html' %}{% endif %}
+{% if tab == 'plans' %}{% include 'zoo/_partial_plans.html' %}{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const container = document.getElementById('ingredients-container');
+        const addBtn = document.getElementById('add-ingredient');
+        const form = document.getElementById('recipe-form');
+
+        // --- Выпадающий список целевых групп животных ---
+        const groupsToggle = document.getElementById('groups-toggle');
+        const groupsMenu = document.getElementById('groups-menu');
+        const selectedChips = document.getElementById('selected-groups-chips');
+        const placeholder = document.getElementById('groups-placeholder');
+        const hiddenInput = document.getElementById('target-groups-hidden');
+        const groupOptions = Array.from(document.querySelectorAll('.group-option'));
+
+        const selectedGroups = [];
+
+        function syncFromCheckboxes() {
+            selectedGroups.length = 0;
+            selectedChips.innerHTML = '';
+            let any = false;
+            groupOptions.forEach(function (cb) {
+                if (cb.checked) {
+                    any = true;
+                    selectedGroups.push({ id: cb.value, name: cb.dataset.name });
+                    const chip = document.createElement('span');
+                    chip.className = 'badge bg-primary';
+                    chip.style.cssText = 'padding: 4px 8px; margin: 2px;';
+                    chip.textContent = cb.dataset.name;
+                    selectedChips.appendChild(chip);
+                }
+            });
+            placeholder.style.display = any ? 'none' : 'inline';
+            hiddenInput.value = selectedGroups.map(g => g.id).join(',');
+        }
+
+        groupOptions.forEach(function (cb) {
+            cb.addEventListener('change', syncFromCheckboxes);
+        });
+
+        if (groupsToggle && groupsMenu) {
+            groupsToggle.addEventListener('click', function (e) {
+                if (e.target.closest('#groups-menu')) return;
+                groupsMenu.style.display = groupsMenu.style.display === 'none' ? 'block' : 'none';
+            });
+            document.addEventListener('click', function (e) {
+                if (!e.target.closest('.dropdown-groups')) {
+                    groupsMenu.style.display = 'none';
+                }
+            });
+        }
+        syncFromCheckboxes();
+
+        const recipeIdInput = document.getElementById('recipe-id');
+        const submitBtn = document.getElementById('submit-btn');
+        const cancelBtn = document.getElementById('cancel-edit');
+        const recipeNameInput = document.getElementById('recipe-name');
+        const mixingInput = document.getElementById('mixing-time');
+        const recipesData = JSON.parse(
+            (document.getElementById('recipes-data') || {}).textContent || '[]'
+        );
+
+        function resetFormToCreate() {
+            recipeIdInput.value = '';
+            submitBtn.textContent = 'Создать рецепт';
+            cancelBtn.style.display = 'none';
+            if (recipeNameInput) recipeNameInput.value = '';
+            if (mixingInput) mixingInput.value = '3.0';
+            groupOptions.forEach(cb => { cb.checked = false; });
+            syncFromCheckboxes();
+            clearToSingleEmptyRow();
+            updateRemoveButtons();
+        }
+
+        function loadRecipe(id) {
+            const data = recipesData.find(r => String(r.recipe_id) === String(id));
+            if (!data) return;
+            recipeIdInput.value = data.recipe_id;
+            if (recipeNameInput) recipeNameInput.value = data.recipe_name;
+            if (mixingInput) mixingInput.value = data.mixing_time_min;
+
+            const selIds = (data.target_groups || []).map(g => String(g.id));
+            groupOptions.forEach(cb => { cb.checked = selIds.indexOf(cb.value) > -1; });
+            syncFromCheckboxes();
+
+            clearToSingleEmptyRow();
+            const ings = data.ingredients || [];
+            ings.forEach((ing, i) => {
+                let row;
+                if (i === 0) {
+                    row = container.querySelector('.ingredient-row');
+                } else {
+                    addIngredientRow();
+                    row = container.querySelector('.ingredient-row:last-child');
+                }
+                if (row) {
+                    row.querySelector('select').value = String(ing.feed_id);
+                    row.querySelector('input').value = ing.kg;
+                }
+            });
+            updateRemoveButtons();
+
+            submitBtn.textContent = 'Сохранить изменения';
+            cancelBtn.style.display = 'inline-block';
+            form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        document.querySelectorAll('.edit-recipe').forEach(btn => {
+            btn.addEventListener('click', function () {
+                loadRecipe(this.dataset.recipeId);
+            });
+        });
+        cancelBtn.addEventListener('click', resetFormToCreate);
+
+        form.addEventListener('submit', function (e) {
+            syncFromCheckboxes();
+            if (selectedGroups.length === 0) {
+                e.preventDefault();
+                alert('Выберите хотя бы одну целевую группу животных');
+                return false;
+            }
+        });
+
+        function updateRemoveButtons() {
+            const rows = container.querySelectorAll('.ingredient-row');
+            rows.forEach((row, index) => {
+                const removeBtn = row.querySelector('.remove-ingredient');
+                if (rows.length > 1) {
+                    removeBtn.style.display = 'block';
+                } else {
+                    removeBtn.style.display = 'none';
+                }
+            });
+        }
+
+        function addIngredientRow() {
+            const firstRow = container.querySelector('.ingredient-row');
+            const newRow = firstRow.cloneNode(true);
+            newRow.querySelector('select').value = '';
+            newRow.querySelector('input').value = '';
+            container.appendChild(newRow);
+            updateRemoveButtons();
+        }
+
+        function clearToSingleEmptyRow() {
+            const rows = container.querySelectorAll('.ingredient-row');
+            rows.forEach((row, index) => {
+                if (index > 0) row.remove();
+            });
+            const first = container.querySelector('.ingredient-row');
+            if (first) {
+                first.querySelector('select').value = '';
+                first.querySelector('input').value = '';
+            }
+        }
+
+        addBtn.addEventListener('click', addIngredientRow);
+
+        container.addEventListener('click', function(e) {
+            if (e.target.classList.contains('remove-ingredient')) {
+                const row = e.target.closest('.ingredient-row');
+                if (container.querySelectorAll('.ingredient-row').length > 1) {
+                    row.remove();
+                    updateRemoveButtons();
+                } else {
+                    alert('Должна быть хотя бы одна строка ингредиента');
+                }
+            }
+        });
+
+        updateRemoveButtons();
+    });
+
+    // Прогресс-бары доли нормы (вкладка «Расписание»)
+    document.querySelectorAll('.progress-bar-custom').forEach(function(bar) {
+        var width = bar.getAttribute('data-width');
+        bar.style.width = width + '%';
+    });
+</script>
+{% endblock %}

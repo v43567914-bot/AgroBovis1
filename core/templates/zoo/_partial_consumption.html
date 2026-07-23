@@ -1,0 +1,97 @@
+{# Часть страницы «Учёт кормления»: расход корма. Без extends. #}
+
+{{ consumption_dates|json_script:"consumption-dates-data" }}
+{{ consumption_totals|json_script:"consumption-totals-data" }}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0">Расход корма</h5>
+        <form class="d-flex gap-2 flex-wrap" method="get">
+            <input type="date" name="from" class="form-control form-control-sm" value="{{ from }}" aria-label="С">
+            <input type="date" name="to" class="form-control form-control-sm" value="{{ to }}" aria-label="По">
+            <button type="submit" class="btn btn-teal btn-sm">Показать</button>
+            <a href="{% url 'feed_consumption' %}" class="btn btn-sm btn-outline-secondary">Сброс</a>
+        </form>
+    </div>
+    <div class="card-body">
+        <div class="mb-3">
+            <span class="fs-5 fw-bold" style="color: #008080;">{{ total_kg }}</span> кг — всего выдано
+        </div>
+        <div class="mb-4" style="position: relative; height: 280px;">
+            <canvas id="consumptionChart"></canvas>
+        </div>
+        {% if by_feed %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Корм</th>
+                        <th>Тип</th>
+                        <th class="text-end">Расход, кг</th>
+                        <th class="text-end">Доля</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in by_feed %}
+                    <tr>
+                        <td>{{ item.feed__feed_name }}</td>
+                        <td>{{ item.feed__feed_type }}</td>
+                        <td class="text-end">{{ item.total|floatformat:1 }}</td>
+                        <td class="text-end">
+                            <div class="d-flex align-items-center justify-content-end gap-2">
+                                <div class="progress" style="width: 120px; height: 8px;">
+                                    <div class="progress-bar" role="progressbar"
+                                         style="width: {{ item.pct }}%; background-color: #008080;"></div>
+                                </div>
+                                <span class="text-muted">{{ item.pct }}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Нет данных о расходе корма за выбранный период.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if feed_week %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-0">
+        <h5 class="mb-0">Расход корма по дням недели</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Корм</th>
+                        <th>Тип</th>
+                        {% for lbl in week_labels %}<th class="text-end">{{ lbl }}</th>{% endfor %}
+                        <th class="text-end">Итого</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in feed_week %}
+                    <tr>
+                        <td>{{ row.name }}</td>
+                        <td>{{ row.type }}</td>
+                        {% for v in row.days %}<td class="text-end">{{ v|floatformat:1 }}</td>{% endfor %}
+                        <td class="text-end fw-bold">{{ row.total|floatformat:1 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="table-light">
+                        <td colspan="2" class="fw-bold">Всего</td>
+                        {% for t in week_totals %}<td class="text-end fw-bold">{{ t|floatformat:1 }}</td>{% endfor %}
+                        <td class="text-end fw-bold">{{ week_grand|floatformat:1 }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}

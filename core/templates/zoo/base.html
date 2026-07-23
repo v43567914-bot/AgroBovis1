@@ -1,0 +1,130 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}AgroBovis – {% block page_title %}Зоотехник{% endblock %}{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'css/app.css' %}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+<div class="wrapper">
+    <nav class="sidebar">
+        <div class="sidebar-header d-flex align-items-center gap-2">
+            <span class="logo-text">AgroBovis</span>
+        </div>
+        <ul class="list-unstyled components">
+            {% with cur=request.resolver_match.url_name %}
+            <li><a href="{% url 'dashboard' %}" class="{% if cur == 'dashboard' %}active{% endif %}">Дашборд</a></li>
+
+            <li>
+                <a href="#subZoo" data-bs-toggle="collapse" class="d-flex justify-content-between align-items-center">
+                    Зоотехния <span class="menu-toggle">▼</span>
+                </a>
+                <ul class="list-unstyled collapse{% if cur == 'zootechnician' or cur == 'groups' or cur == 'breeding' or cur == 'calves' or cur == 'health' or cur == 'milk_yields' %} show{% endif %}" id="subZoo">
+                    <li><a href="{% url 'zootechnician' %}" class="{% if cur == 'zootechnician' %}active{% endif %}">Кабинет зоотехника</a></li>
+                    <li><a href="{% url 'groups' %}" class="{% if cur == 'groups' %}active{% endif %}">Группы животных</a></li>
+                    <li><a href="{% url 'breeding' %}" class="{% if cur == 'breeding' %}active{% endif %}">Воспроизводство</a></li>
+                    <li><a href="{% url 'calves' %}" class="{% if cur == 'calves' %}active{% endif %}">Телята и приплод</a></li>
+                    <li><a href="{% url 'health' %}" class="{% if cur == 'health' %}active{% endif %}">Здоровье и вакцинации</a></li>
+                    <li><a href="{% url 'milk_yields' %}" class="{% if cur == 'milk_yields' %}active{% endif %}">Индивидуальные удои</a></li>
+                </ul>
+            </li>
+
+            <li>
+                <a href="#subFeed" data-bs-toggle="collapse" class="d-flex justify-content-between align-items-center">
+                    Кормление <span class="menu-toggle">▼</span>
+                </a>
+                <ul class="list-unstyled collapse{% if cur == 'feeding_setup' or cur == 'feeding_tasks' or cur == 'feeding_log' or cur == 'recipes' or cur == 'schedule' or cur == 'plans' or cur == 'tasks' or cur == 'reports' or cur == 'feeding' or cur == 'feed_consumption' %} show{% endif %}" id="subFeed">
+                    <li><a href="{% url 'feeding_setup' %}?tab=recipes" class="{% if request.GET.tab == 'recipes' or cur == 'recipes' %}active{% endif %}">Рационы и планы</a></li>
+                    <li><a href="{% url 'feeding_tasks' %}?tab=tasks" class="{% if request.GET.tab == 'tasks' or cur == 'tasks' %}active{% endif %}">Задания</a></li>
+                    <li><a href="{% url 'feeding_tasks' %}?tab=reports" class="{% if request.GET.tab == 'reports' or cur == 'reports' %}active{% endif %}">Отчёты</a></li>
+                    <li><a href="{% url 'feeding_log' %}?tab=residues" class="{% if request.GET.tab == 'residues' or cur == 'feeding' %}active{% endif %}">Остатки в кормушках</a></li>
+                    <li><a href="{% url 'feeding_log' %}?tab=consumption" class="{% if request.GET.tab == 'consumption' or cur == 'feed_consumption' %}active{% endif %}">Расход корма</a></li>
+                </ul>
+            </li>
+
+            <li>
+                <a href="#subVet" data-bs-toggle="collapse" class="d-flex justify-content-between align-items-center">
+                    Ветеринария <span class="menu-toggle">▼</span>
+                </a>
+                <ul class="list-unstyled collapse{% if cur == 'veterinary' %} show{% endif %}" id="subVet">
+                    <li><a href="{% url 'veterinary' %}" class="{% if cur == 'veterinary' %}active{% endif %}">Ветеринария</a></li>
+                </ul>
+            </li>
+
+            <li>
+                <a href="#subFinance" data-bs-toggle="collapse" class="d-flex justify-content-between align-items-center">
+                    Финансы и склад <span class="menu-toggle">▼</span>
+                </a>
+                <ul class="list-unstyled collapse{% if cur == 'finance' or cur == 'supplies' %} show{% endif %}" id="subFinance">
+                    <li><a href="{% url 'finance' %}" class="{% if cur == 'finance' %}active{% endif %}">Финансы</a></li>
+                    <li><a href="{% url 'supplies' %}" class="{% if cur == 'supplies' %}active{% endif %}">Склад ТМЦ</a></li>
+                </ul>
+            </li>
+            {% endwith %}
+        </ul>
+    </nav>
+    <div class="content">
+        <div class="top-navbar">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button id="sidebarCollapse" class="btn btn-teal">☰</button>
+                <nav aria-label="breadcrumb" class="d-none d-md-block">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Главная</a></li>
+                        {% if current_section != 'Дашборд' %}
+                        <li class="breadcrumb-item active" aria-current="page">{{ current_section }}</li>
+                        {% endif %}
+                    </ol>
+                </nav>
+            </div>
+
+            <form class="d-flex mx-2 flex-grow-1 justify-content-center" action="{% url 'global_search' %}" method="get" role="search">
+                <input class="form-control form-control-sm search-input" type="search" name="q"
+                       placeholder="Поиск: животное, задание, корм…" value="{{ request.GET.q|default:'' }}" aria-label="Глобальный поиск">
+                <button class="btn btn-outline-light btn-sm ms-1" type="submit">Найти</button>
+            </form>
+
+            <div class="d-flex align-items-center gap-2">
+                {% if request.user.is_authenticated %}
+                <div class="dropdown">
+                    <button class="btn btn-outline-light btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        {{ request.user.get_full_name|default:request.user.username }}
+                        <span class="badge bg-light text-dark ms-1">{{ request.user.get_role_display }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><span class="dropdown-item-text text-muted small">{{ request.user.username }}</span></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'logout' %}">Выйти</a></li>
+                    </ul>
+                </div>
+                {% else %}
+                <a href="/admin/login/?next={% url 'dashboard' %}" class="btn btn-outline-light btn-sm">Войти</a>
+                {% endif %}
+                <a href="/admin/" class="btn btn-outline-light btn-sm">Админ</a>
+            </div>
+        </div>
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </div>
+</div>
+<script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'js/table-interactivity.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+    <script>
+    document.getElementById('sidebarCollapse').addEventListener('click', function() {
+        document.querySelector('.sidebar').classList.toggle('active');
+    });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

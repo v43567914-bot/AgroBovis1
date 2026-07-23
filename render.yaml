@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: agrobovis
+    env: python
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --log-file -
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        value: agrobovis-web.onrender.com
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agrobovis-db
+          property: connectionString
+    preDeployCommand: python manage.py migrate --noinput && python manage.py collectstatic --noinput
+
+databases:
+  - name: agrobovis-db
+    plan: free

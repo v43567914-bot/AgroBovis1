@@ -1,0 +1,710 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Дашборд{% endblock %}
+
+{% block content %}
+{{ feed_dates|json_script:"feed-dates-data" }}
+{{ feed_totals|json_script:"feed-totals-data" }}
+{{ milk_dates|json_script:"milk-dates-data" }}
+{{ milk_totals|json_script:"milk-totals-data" }}
+{{ deviation_dates|json_script:"deviation-dates-data" }}
+{{ deviation_planned|json_script:"deviation-planned-data" }}
+{{ deviation_actual|json_script:"deviation-actual-data" }}
+{{ deviation_operators|json_script:"deviation-operators-data" }}
+{{ operator_performance|json_script:"operator-performance-data" }}
+{{ reproduction_labels|json_script:"reproduction-labels-data" }}
+{{ reproduction_data|json_script:"reproduction-data-data" }}
+{{ lactation_labels|json_script:"lactation-labels-data" }}
+{{ lactation_data|json_script:"lactation-data-data" }}
+{{ quality_dates|json_script:"quality-dates-data" }}
+{{ quality_scc|json_script:"quality-scc-data" }}
+{{ quality_fat|json_script:"quality-fat-data" }}
+    {{ quality_protein|json_script:"quality-protein-data" }}
+    {{ mixing_dates|json_script:"mixing-dates-data" }}
+    {{ mixing_times|json_script:"mixing-times-data" }}
+{{ group_pnl|json_script:"group-pnl-data" }}
+
+{# ===== KPI-СТРОКА (Monitor Board) ===== #}
+<div class="row g-4 mb-4">
+    <div class="col-md-2 col-6">
+        <a href="{% url 'milk_yields' %}" class="text-decoration-none d-block">
+            <div class="card border-0 shadow-sm h-100 kpi-card" style="background-color: #008080; color: white; cursor: pointer;">
+                <div class="card-body text-center py-3">
+                    <h6 class="card-title mb-1" style="color: white; opacity:.85;">Молоко сегодня</h6>
+                    <h4 class="fw-bold mb-0" style="color: white;">{{ kpi_milk_today }} <small style="font-size:.5em;">кг</small></h4>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-2 col-6">
+        <a href="{% url 'milk_yields' %}" class="text-decoration-none d-block">
+            <div class="card border-0 shadow-sm h-100 kpi-card" style="background-color: #008080; color: white; cursor: pointer;">
+                <div class="card-body text-center py-3">
+                    <h6 class="card-title mb-1" style="color: white; opacity:.85;">Удой / голову</h6>
+                    <h4 class="fw-bold mb-0" style="color: white;">{{ kpi_milk_per_cow }} <small style="font-size:.5em;">кг</small></h4>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-2 col-6">
+        <a href="{% url 'groups' %}" class="text-decoration-none d-block">
+            <div class="card border-0 shadow-sm h-100 kpi-card" style="background-color: #008080; color: white; cursor: pointer;">
+                <div class="card-body text-center py-3">
+                    <h6 class="card-title mb-1" style="color: white; opacity:.85;">Поголовье</h6>
+                    <h4 class="fw-bold mb-0" style="color: white;">{{ kpi_active_animals }} <small style="font-size:.5em;">гол</small></h4>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-2 col-6">
+        <a href="{% url 'health' %}" class="text-decoration-none d-block">
+            <div class="card border-0 shadow-sm h-100 kpi-card" style="background-color: #008080; color: white; cursor: pointer;">
+                <div class="card-body text-center py-3">
+                    <h6 class="card-title mb-1" style="color: white; opacity:.85;">Средн. SCC</h6>
+                    <h4 class="fw-bold mb-0" style="color: white;">{% if kpi_avg_scc %}{{ kpi_avg_scc }}{% else %}—{% endif %} <small style="font-size:.5em;">тыс/мл</small></h4>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-2 col-6">
+        <a href="{% url 'breeding' %}" class="text-decoration-none d-block">
+            <div class="card border-0 shadow-sm h-100 kpi-card" style="background-color: #008080; color: white; cursor: pointer;">
+                <div class="card-body text-center py-3">
+                    <h6 class="card-title mb-1" style="color: white; opacity:.85;">Стельность</h6>
+                    <h4 class="fw-bold mb-0" style="color: white;">{{ kpi_pregnancy_pct }} <small style="font-size:.5em;">%</small></h4>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-2 col-6">
+        <a href="{% url 'tasks' %}" class="text-decoration-none d-block">
+            <div class="card border-0 shadow-sm h-100 kpi-card" style="background-color: #008080; color: white; cursor: pointer;">
+                <div class="card-body text-center py-3">
+                    <h6 class="card-title mb-1" style="color: white; opacity:.85;">Заданий ждут</h6>
+                    <h4 class="fw-bold mb-0" style="color: white;">{{ pending_tasks }}</h4>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+{# ===== ДЕЙСТВИЯ НА СЕГОДНЯ ===== #}
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Действия на сегодня</h5>
+                <span class="text-muted small">что требует внимания</span>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-3">
+                    {% for a in actions_today %}
+                    <a href="{{ a.url }}" class="text-decoration-none">
+                        <div class="action-badge action-{{ a.level }}">
+                            <span class="action-count">{{ a.count }}</span>
+                            <span class="action-label">{{ a.label }}</span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ===== СТОЛП 1: ДОЕНИЕ (MILKING) ===== #}
+<div class="pillar-head"><span class="pillar-dot" style="background:#008080;"></span> Доение</div>
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Удой за 7 дней</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 250px;">
+                <canvas id="milkChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Качество молока (SCC, жир, белок), 30 дней</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 250px;">
+                <canvas id="qualityChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ===== СТОЛП 2: КОРМЛЕНИЕ (FEEDING) ===== #}
+<div class="pillar-head"><span class="pillar-dot" style="background:#20B2AA;"></span> Кормление</div>
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Расход кормов за 7 дней</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 250px;">
+                <canvas id="feedChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Отклонение план/факт (кг)</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 250px;">
+                <canvas id="deviationChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Время смешивания, мин (по дням, 30 дней)</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 250px;">
+                <canvas id="mixingChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ===== СТОЛП 3: ВОСПРОИЗВОДСТВО И ЗДОРОВЬЕ ===== #}
+<div class="pillar-head"><span class="pillar-dot" style="background:#FFB300;"></span> Воспроизводство и здоровье</div>
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Статусы воспроизводства</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 280px;">
+                <canvas id="reproductionChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Лактационная кривая (средний удой по DIM)</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 280px;">
+                <canvas id="lactationChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ===== СТОЛП 4: ЭФФЕКТИВНОСТЬ (FARM PERFORMANCE) ===== #}
+<div class="pillar-head"><span class="pillar-dot" style="background:#9575CD;"></span> Эффективность и финансы</div>
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">P&L по группам (выручка vs корма)</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 280px;">
+                <canvas id="pnlChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Точность операторов, % отклонения</h5>
+            </div>
+            <div class="card-body" style="position: relative; height: 280px;">
+                <canvas id="operatorChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ===== БЫСТРЫЕ ДЕЙСТВИЯ ===== #}
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Быстрые действия</h5>
+            </div>
+            <div class="card-body d-flex flex-wrap gap-2">
+                <a href="{% url 'recipes' %}" class="btn btn-teal">Создать рецепт</a>
+                <a href="{% url 'schedule' %}" class="btn btn-teal">Добавить расписание</a>
+                <a href="{% url 'plans' %}" class="btn btn-teal">Создать план</a>
+                <a href="{% url 'tasks' %}" class="btn btn-teal">Назначить задание</a>
+                <a href="{% url 'veterinary' %}" class="btn btn-teal">Выдать вет-задание</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ===== СПРАВОЧНЫЕ БЛОКИ ===== #}
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Топ ингредиентов по расходу</h5>
+            </div>
+            <div class="card-body">
+                {% if top_ingredients %}
+                <table class="table table-sm">
+                    <thead><tr><th>Ингредиент</th><th>Расход (кг)</th></tr></thead>
+                    <tbody>
+                        {% for item in top_ingredients %}
+                        <tr>
+                            <td>{{ item.feed__feed_name }}</td>
+                            <td><span class="badge" style="background-color: #008080;">{{ item.total_spent|floatformat:1 }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted">Нет данных за неделю</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Текущие рационы</h5>
+                <a href="{% url 'recipes' %}" class="btn btn-sm btn-teal">Все</a>
+            </div>
+            <div class="card-body">
+                {% if last_rations %}
+                <ul class="list-group list-group-flush">
+                    {% for ration in last_rations %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        {{ ration.recipe_name }}
+                        <span class="badge" style="background-color: #008080;">{{ ration.ingredients.count }} комп.</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted">Рационы не созданы</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center py-4" style="background: #e8f5e9;">
+                <div style="font-size: 48px; font-weight: bold; color: #2c7744; margin-bottom: 10px;">{{ total_animals }}</div>
+                <div style="color: #666; font-size: 16px;">голов КРС на ферме (по группам)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if stock_alerts %}
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Критические запасы кормов</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>Ингредиент</th><th>Остаток</th><th>Статус</th></tr></thead>
+                        <tbody>
+                            {% for alert in stock_alerts %}
+                            <tr class="table-danger">
+                                <td>{{ alert.feed.feed_name }}</td>
+                                <td>{{ alert.remaining_kg }} кг</td>
+                                <td class="text-danger fw-bold">Критично!</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if overdue_tasks %}
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h5 class="mb-0">Просроченные задания кормления</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    {% for task in overdue_tasks %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>
+                            <strong>{{ task.plan.recipe.recipe_name }}</strong>
+                            <small class="text-muted ms-2">(Ожидает с {{ task.assigned_at|date:"d.m.Y" }})</small>
+                        </span>
+                        <small class="text-danger">Оператор: {{ task.operator_name }}</small>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .kpi-card { transition: transform .15s ease, box-shadow .15s ease; }
+    .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); }
+    .kpi-icon { font-size: 1.6rem; line-height: 1; margin-bottom: 4px; }
+    .pillar-head {
+        font-weight: 700; font-size: 1.05rem; color: #006666;
+        margin: 4px 0 0; display: flex; align-items: center; gap: 8px;
+    }
+    .pillar-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .action-badge {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        min-width: 130px; padding: 12px 16px; border-radius: 12px; color: #fff;
+        text-align: center; transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .action-badge:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); }
+    .action-count { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+    .action-label { font-size: .82rem; margin-top: 4px; opacity: .95; }
+    .action-success { background-color: #2c7744; }
+    .action-info { background-color: #008080; }
+    .action-warning { background-color: #E69500; }
+    .action-danger { background-color: #C0392B; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
+<script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>');</script>
+<script>
+(function() {
+    function readData(id, fallback) {
+        var el = document.getElementById(id);
+        if (!el) return fallback;
+        try { return JSON.parse(el.textContent); } catch (e) { return fallback; }
+    }
+
+    var feedDates = readData('feed-dates-data', []);
+    var feedTotals = readData('feed-totals-data', []);
+    var milkDates = readData('milk-dates-data', []);
+    var milkTotals = readData('milk-totals-data', []);
+    var deviationDates = readData('deviation-dates-data', []);
+    var deviationPlanned = readData('deviation-planned-data', []);
+    var deviationActual = readData('deviation-actual-data', []);
+    var operatorData = readData('operator-performance-data', []);
+    var reproductionLabels = readData('reproduction-labels-data', []);
+    var reproductionData = readData('reproduction-data-data', []);
+    var lactationLabels = readData('lactation-labels-data', []);
+    var lactationData = readData('lactation-data-data', []);
+    var qualityDates = readData('quality-dates-data', []);
+    var qualityScc = readData('quality-scc-data', []);
+    var qualityFat = readData('quality-fat-data', []);
+    var qualityProtein = readData('quality-protein-data', []);
+    var groupPnl = readData('group-pnl-data', []);
+
+    function labelsOrEmpty(dates) {
+        return dates.length ? dates : ['Нет данных'];
+    }
+
+    if (document.getElementById('feedChart')) {
+        new Chart(document.getElementById('feedChart'), {
+            type: 'bar',
+            data: {
+                labels: labelsOrEmpty(feedDates),
+                datasets: [{
+                    label: 'Расход кормов (кг)',
+                    data: feedDates.length ? feedTotals : [0],
+                    backgroundColor: '#20B2AA',
+                    borderColor: '#008080',
+                    borderWidth: 1,
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, title: { display: true, text: 'Килограммы' } } }
+            }
+        });
+    }
+
+    if (document.getElementById('milkChart')) {
+        new Chart(document.getElementById('milkChart'), {
+            type: 'line',
+            data: {
+                labels: labelsOrEmpty(milkDates),
+                datasets: [{
+                    label: 'Удой (кг)',
+                    data: milkDates.length ? milkTotals : [0],
+                    backgroundColor: 'rgba(0, 128, 128, 0.1)',
+                    borderColor: '#008080',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: '#008080',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, title: { display: true, text: 'Килограммы' } } }
+            }
+        });
+    }
+
+    if (document.getElementById('deviationChart')) {
+        var deviationDates = readData('deviation-dates-data', []);
+        var deviationOperators = readData('deviation-operators-data', []);
+        var deviationPlanned = readData('deviation-planned-data', []);
+        var deviationActual = readData('deviation-actual-data', []);
+        var palette = ['#008080', '#20B2AA', '#E57373', '#FFB300', '#9575CD', '#4DB6AC', '#7986CB', '#A1887F'];
+        var deviationDatasets = [];
+        if (deviationOperators.length) {
+            deviationOperators.forEach(function(op, i) {
+                var color = palette[i % palette.length];
+                deviationDatasets.push({
+                    label: 'План: ' + op.name,
+                    data: op.planned,
+                    borderColor: color,
+                    borderDash: [5, 4],
+                    borderWidth: 1,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.2
+                });
+                deviationDatasets.push({
+                    label: 'Факт: ' + op.name,
+                    data: op.actual,
+                    borderColor: color,
+                    backgroundColor: color,
+                    borderWidth: 2,
+                    fill: false,
+                    tension: 0.3
+                });
+            });
+        } else {
+            deviationDatasets.push({
+                label: 'План (кг)',
+                data: deviationDates.length ? deviationPlanned : [0],
+                backgroundColor: '#008080'
+            });
+            deviationDatasets.push({
+                label: 'Факт (кг)',
+                data: deviationDates.length ? deviationActual : [0],
+                backgroundColor: '#20B2AA'
+            });
+        }
+        new Chart(document.getElementById('deviationChart'), {
+            type: 'line',
+            data: {
+                labels: labelsOrEmpty(deviationDates),
+                datasets: deviationDatasets
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: true, position: 'bottom' } },
+                scales: { y: { beginAtZero: true, title: { display: true, text: 'Килограммы' } } }
+            }
+        });
+    }
+
+    if (document.getElementById('reproductionChart')) {
+        new Chart(document.getElementById('reproductionChart'), {
+            type: 'doughnut',
+            data: {
+                labels: reproductionLabels.length ? reproductionLabels : ['Нет данных'],
+                datasets: [{
+                    data: reproductionLabels.length ? reproductionData : [1],
+                    backgroundColor: ['#008080', '#20B2AA', '#FFB300', '#E57373', '#9575CD'],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'right' } }
+            }
+        });
+    }
+
+    if (document.getElementById('lactationChart')) {
+        new Chart(document.getElementById('lactationChart'), {
+            type: 'line',
+            data: {
+                labels: lactationLabels,
+                datasets: [{
+                    label: 'Средний удой (кг)',
+                    data: lactationData,
+                    backgroundColor: 'rgba(0, 128, 128, 0.1)',
+                    borderColor: '#008080',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: '#008080',
+                    pointRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, title: { display: true, text: 'кг' } },
+                    x: { title: { display: true, text: 'Дни в лактации (DIM)' } }
+                }
+            }
+        });
+    }
+
+    if (document.getElementById('mixingChart')) {
+        var mixingDates = readData('mixing-dates-data', []);
+        var mixingTimes = readData('mixing-times-data', []);
+        new Chart(document.getElementById('mixingChart'), {
+            type: 'line',
+            data: {
+                labels: mixingDates.length ? mixingDates : ['Нет данных'],
+                datasets: [{
+                    label: 'Время смешивания, мин',
+                    data: mixingDates.length ? mixingTimes : [0],
+                    borderColor: '#20B2AA',
+                    backgroundColor: '#20B2AA',
+                    borderWidth: 1,
+                    pointRadius: 1,
+                    pointHoverRadius: 3,
+                    tension: 0.3,
+                    spanGaps: true,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: true } },
+                scales: {
+                    y: { title: { display: true, text: 'мин' }, beginAtZero: true },
+                    x: { title: { display: true, text: 'Дата' } }
+                }
+            }
+        });
+    }
+
+    if (document.getElementById('qualityChart')) {
+        new Chart(document.getElementById('qualityChart'), {
+            type: 'line',
+            data: {
+                labels: qualityDates.length ? qualityDates : ['Нет данных'],
+                datasets: [
+                    {
+                        label: 'SCC (тыс/мл)',
+                        data: qualityDates.length ? qualityScc : [0],
+                        borderColor: '#E57373',
+                        backgroundColor: '#E57373',
+                        borderWidth: 1,
+                        pointRadius: 1,
+                        pointHoverRadius: 3,
+                        yAxisID: 'yScc',
+                        tension: 0.3,
+                        spanGaps: true
+                    },
+                    {
+                        label: 'Жир, %',
+                        data: qualityDates.length ? qualityFat : [0],
+                        borderColor: '#008080',
+                        backgroundColor: '#008080',
+                        borderWidth: 1,
+                        pointRadius: 1,
+                        pointHoverRadius: 3,
+                        yAxisID: 'yPct',
+                        tension: 0.3,
+                        spanGaps: true
+                    },
+                    {
+                        label: 'Белок, %',
+                        data: qualityDates.length ? qualityProtein : [0],
+                        borderColor: '#FFB300',
+                        backgroundColor: '#FFB300',
+                        borderWidth: 1,
+                        pointRadius: 1,
+                        pointHoverRadius: 3,
+                        yAxisID: 'yPct',
+                        tension: 0.3,
+                        spanGaps: true
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: true } },
+                scales: {
+                    yScc: { position: 'left', title: { display: true, text: 'SCC' }, beginAtZero: true },
+                    yPct: { position: 'right', title: { display: true, text: '%' }, beginAtZero: true },
+                    x: { title: { display: true, text: 'Дата' } }
+                }
+            }
+        });
+    }
+
+    if (document.getElementById('pnlChart') && groupPnl.length) {
+        new Chart(document.getElementById('pnlChart'), {
+            type: 'bar',
+            data: {
+                labels: groupPnl.map(function(g) { return g.group_name; }),
+                datasets: [
+                    { label: 'Выручка (руб)', data: groupPnl.map(function(g) { return g.revenue; }), backgroundColor: '#008080' },
+                    { label: 'Корма (руб)', data: groupPnl.map(function(g) { return g.feed_cost; }), backgroundColor: '#FFB300' },
+                    { label: 'Маржа (руб)', data: groupPnl.map(function(g) { return g.margin; }), backgroundColor: '#20B2AA' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: true } },
+                scales: { y: { beginAtZero: true, title: { display: true, text: 'руб' } } }
+            }
+        });
+    }
+
+    if (document.getElementById('operatorChart')) {
+        new Chart(document.getElementById('operatorChart'), {
+            type: 'bar',
+            data: {
+                labels: operatorData.map(function(o) { return o.full_name || o.operator; }),
+                datasets: [{
+                    label: 'Среднее отклонение, %',
+                    data: operatorData.map(function(o) { return o.avg_deviation_pct; }),
+                    backgroundColor: '#20B2AA',
+                    borderColor: '#008080',
+                    borderWidth: 1,
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, title: { display: true, text: '%' } } }
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

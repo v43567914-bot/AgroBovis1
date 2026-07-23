@@ -1,0 +1,56 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Учёт кормления{% endblock %}
+{% block page_title %}Учёт кормления{% endblock %}
+
+{% block content %}
+{% with cur=request.resolver_match.url_name %}
+<nav class="nav nav-tabs zoo-tabs mb-3">
+    <li class="nav-item"><a class="nav-link{% if tab == 'residues' %} active{% endif %}" href="?tab=residues">Остатки в кормушках</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab == 'consumption' %} active{% endif %}" href="?tab=consumption">Расход корма</a></li>
+</nav>
+{% endwith %}
+
+{% if tab == 'residues' %}{% include 'zoo/_partial_residues.html' %}{% endif %}
+{% if tab == 'consumption' %}{% include 'zoo/_partial_consumption.html' %}{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
+<script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"><\/script>');</script>
+<script>
+(function() {
+    function readData(id, fallback) {
+        var el = document.getElementById(id);
+        if (!el) return fallback;
+        try { return JSON.parse(el.textContent); } catch (e) { return fallback; }
+    }
+    var dates = readData('consumption-dates-data', []);
+    var totals = readData('consumption-totals-data', []);
+    var canvas = document.getElementById('consumptionChart');
+    if (canvas && window.Chart) {
+        new Chart(canvas, {
+            type: 'bar',
+            data: {
+                labels: dates.length ? dates : ['Нет данных'],
+                datasets: [{
+                    label: 'Расход (кг)',
+                    data: dates.length ? totals : [0],
+                    backgroundColor: '#20B2AA',
+                    borderColor: '#008080',
+                    borderWidth: 1,
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, title: { display: true, text: 'Килограммы' } } }
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

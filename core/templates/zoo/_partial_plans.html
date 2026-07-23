@@ -1,0 +1,87 @@
+{# Часть страницы «Рационы и планы»: Планы. Без extends — подключается через {% include %}. #}
+
+<div class="card">
+    <div class="card-header bg-white border-0">
+        <h5 class="mb-0">Создать ежедневный план</h5>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="plan">
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label class="form-label">Дата *</label>
+                    <input type="date" name="date" value="{{ today }}" required class="form-control">
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">Расписание *</label>
+                    <select name="schedule" required class="form-select">
+                        <option value="">Выберите расписание</option>
+                        {% for schedule in schedules_for_plan %}
+                        <option value="{{ schedule.schedule_id }}">
+                            {{ schedule.section.section_name }} - {{ schedule.recipe.recipe_name }} в {{ schedule.time_of_day|time:"H:i" }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Поголовье *</label>
+                    <input type="number" name="head_count" value="30" min="1" required class="form-control">
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Миксер (опционально)</label>
+                    <select name="mixer" class="form-select">
+                        <option value="">Не назначен</option>
+                        {% for mixer in mixers %}
+                        <option value="{{ mixer.mixer_id }}">{{ mixer.mixer_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-teal">Создать план</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Ежедневные планы</h5>
+        <span class="badge bg-teal">{{ plans.count }} шт.</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Дата</th>
+                        <th>Секция</th>
+                        <th>Рацион</th>
+                        <th>Поголовье</th>
+                        <th>Миксер</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for plan in plans %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ plan.date|date:"d.m.Y" }}</span></td>
+                        <td>{{ plan.section.section_name }}</td>
+                        <td>{{ plan.recipe.recipe_name }}</td>
+                        <td><strong>{{ plan.head_count }}</strong></td>
+                        <td>{{ plan.mixer.mixer_name|default:"-" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            <div class="mx-auto" style="font-size: 2rem;">📅</div>
+                            <div class="mt-2">Нет планов</div>
+                            <small class="text-muted">Создайте расписание и план кормления</small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

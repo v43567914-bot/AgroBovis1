@@ -1,0 +1,115 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Воспроизводство{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Воспроизводство</h3>
+    <button type="button" class="btn btn-teal btn-sm"
+            data-bs-toggle="modal" data-bs-target="#addEventModal">
+        Добавить событие
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        {% if events %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Дата</th>
+                        <th>Животное</th>
+                        <th>Тип</th>
+                        <th>Отец (RFID)</th>
+                        <th>Результат</th>
+                        <th>Ожид. отёл</th>
+                        <th>Кто провёл</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in events %}
+                    <tr>
+                        <td>{{ e.event_date|date:"d.m.Y" }}</td>
+                        <td>{{ e.animal.animal_id }}</td>
+                        <td>{{ e.get_event_type_display }}</td>
+                        <td>{{ e.sire_id|default:"—" }}</td>
+                        <td>{{ e.result|default:"—" }}</td>
+                        <td>{{ e.expected_calving_date|date:"d.m.Y"|default:"—" }}</td>
+                        <td>{{ e.performed_by.username|default:"—" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Событий воспроизводства пока нет.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal fade" id="addEventModal" tabindex="-1" aria-labelledby="addEventModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post" action="{% url 'breeding' %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addEventModalLabel">Событие воспроизводства</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Животное *</label>
+                            <select name="animal" class="form-select" required>
+                                <option value="">— выберите —</option>
+                                {% for a in animals %}
+                                <option value="{{ a.animal_id }}">{{ a.animal_id }}{% if a.group %} ({{ a.group.group_name }}){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Тип события *</label>
+                            <select name="event_type" class="form-select" required>
+                                <option value="heat">Охота</option>
+                                <option value="insemination">Осеменение</option>
+                                <option value="pregnancy_check">Проверка стельности</option>
+                                <option value="calving">Отёл</option>
+                                <option value="dry_off">Запуск (сухостой)</option>
+                                <option value="abortion">Аборт</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Дата события *</label>
+                            <input type="date" name="event_date" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Ожидаемая дата отёла</label>
+                            <input type="date" name="expected_calving_date" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Отец (RFID/номер)</label>
+                            <input type="text" name="sire_id" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Результат</label>
+                            <input type="text" name="result" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Примечания</label>
+                            <textarea name="notes" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-teal">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% include 'zoo/_pagination.html' %}
+{% endblock %}

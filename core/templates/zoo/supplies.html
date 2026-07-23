@@ -1,0 +1,161 @@
+{% extends 'zoo/base.html' %}
+{% load static %}
+
+{% block title %}Склад ТМЦ{% endblock %}
+
+{% block content %}
+<h3 class="mb-3">Склад ТМЦ (медикаменты, расходники, оборудование)</h3>
+
+<ul class="nav nav-tabs zoo-tabs mb-3" id="supTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="items-tab" data-bs-toggle="tab" data-bs-target="#items-pane" type="button" role="tab" aria-controls="items-pane" aria-selected="true">Позиции</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="cats-tab" data-bs-toggle="tab" data-bs-target="#cats-pane" type="button" role="tab" aria-controls="cats-pane" aria-selected="false">Категории</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="trans-tab" data-bs-toggle="tab" data-bs-target="#trans-pane" type="button" role="tab" aria-controls="trans-pane" aria-selected="false">Движения</button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- Позиции -->
+    <div class="tab-pane fade show active" id="items-pane" role="tabpanel" aria-labelledby="items-tab">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Позиции склада</h5>
+                <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#itemModal">Добавить позицию</button>
+            </div>
+            <div class="card-body">
+                {% if items %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Наименование</th><th>Категория</th><th>Ед.</th><th>Остаток</th><th>Мин.</th><th>Статус</th></tr></thead>
+                        <tbody>
+                            {% for i in items %}
+                            <tr>
+                                <td>{{ i.name }}</td>
+                                <td>{{ i.category.name }}</td>
+                                <td>{{ i.unit }}</td>
+                                <td>{{ i.current_quantity }}</td>
+                                <td>{{ i.min_threshold|default:"—" }}</td>
+                                <td>{% if i.is_low %}<span class="badge bg-danger">Мало</span>{% else %}<span class="badge bg-secondary">OK</span>{% endif %}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}<p class="text-muted">Позиций пока нет.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Категории -->
+    <div class="tab-pane fade" id="cats-pane" role="tabpanel" aria-labelledby="cats-tab">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Категории</h5>
+                <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#catModal">Добавить категорию</button>
+            </div>
+            <div class="card-body">
+                {% if categories %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Название</th><th>Описание</th></tr></thead>
+                        <tbody>
+                            {% for c in categories %}
+                            <tr><td>{{ c.name }}</td><td>{{ c.description|default:"—" }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}<p class="text-muted">Категорий пока нет.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Движения -->
+    <div class="tab-pane fade" id="trans-pane" role="tabpanel" aria-labelledby="trans-tab">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Движения ТМЦ</h5>
+                <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#transModal">Добавить движение</button>
+            </div>
+            <div class="card-body">
+                {% if transactions %}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Время</th><th>Позиция</th><th>Операция</th><th>Кол-во</th><th>Основание</th></tr></thead>
+                        <tbody>
+                            {% for t in transactions %}
+                            <tr>
+                                <td>{{ t.timestamp|date:"d.m.Y H:i" }}</td>
+                                <td>{{ t.item.name }}</td>
+                                <td>{% if t.operation == 'IN' %}<span class="badge" style="background-color:#008080;">Приход</span>{% else %}<span class="badge bg-warning text-dark">Списание</span>{% endif %}</td>
+                                <td>{{ t.quantity }}</td>
+                                <td>{{ t.document|default:"—" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}<p class="text-muted">Движений пока нет.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{% url 'supplies' %}">{% csrf_token %}
+            <input type="hidden" name="form_type" value="item">
+            <div class="modal-header"><h5 class="modal-title">Позиция ТМЦ</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-3">
+                <div class="col-md-6"><label class="form-label">Наименование *</label><input type="text" name="name" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Категория *</label>
+                    <select name="category_id" class="form-select" required><option value="">— выберите —</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+                </div>
+                <div class="col-md-6"><label class="form-label">Единица</label><input type="text" name="unit" class="form-control" value="шт"></div>
+                <div class="col-md-6"><label class="form-label">Мин. остаток</label><input type="number" step="0.1" name="min_threshold" class="form-control"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button><button type="submit" class="btn btn-teal">Сохранить</button></div>
+        </form>
+    </div></div>
+</div>
+
+<div class="modal fade" id="catModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{% url 'supplies' %}">{% csrf_token %}
+            <input type="hidden" name="form_type" value="category">
+            <div class="modal-header"><h5 class="modal-title">Категория ТМЦ</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-3">
+                <div class="col-md-6"><label class="form-label">Название *</label><input type="text" name="name" class="form-control" required></div>
+                <div class="col-12"><label class="form-label">Описание</label><textarea name="description" class="form-control" rows="2"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button><button type="submit" class="btn btn-teal">Сохранить</button></div>
+        </form>
+    </div></div>
+</div>
+
+<div class="modal fade" id="transModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{% url 'supplies' %}">{% csrf_token %}
+            <input type="hidden" name="form_type" value="transaction">
+            <div class="modal-header"><h5 class="modal-title">Движение ТМЦ</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body row g-3">
+                <div class="col-md-6"><label class="form-label">Позиция *</label>
+                    <select name="item_id" class="form-select" required><option value="">— выберите —</option>{% for i in items %}<option value="{{ i.item_id }}">{{ i.name }}</option>{% endfor %}</select>
+                </div>
+                <div class="col-md-6"><label class="form-label">Операция *</label>
+                    <select name="operation" class="form-select" required><option value="IN">Приход</option><option value="OUT">Списание</option></select>
+                </div>
+                <div class="col-md-6"><label class="form-label">Количество *</label><input type="number" step="0.1" name="quantity" class="form-control" required></div>
+                <div class="col-md-6"><label class="form-label">Основание</label><input type="text" name="document" class="form-control"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button><button type="submit" class="btn btn-teal">Сохранить</button></div>
+        </form>
+    </div></div>
+</div>
+
+{% include 'zoo/_pagination.html' %}
+{% endblock %}
