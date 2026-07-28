@@ -16,6 +16,16 @@ services:
         fromDatabase:
           name: agrobovis-db
           property: connectionString
+      - key: AWS_STORAGE_BUCKET_NAME
+        value: ""
+      - key: AWS_ACCESS_KEY_ID
+        value: ""
+      - key: AWS_SECRET_ACCESS_KEY
+        value: ""
+      - key: AWS_S3_ENDPOINT_URL
+        value: ""
+      - key: AWS_S3_REGION_NAME
+        value: auto
     preDeployCommand: python render_wait_for_db.py && python manage.py migrate --noinput && python manage.py collectstatic --noinput
 
 databases:
