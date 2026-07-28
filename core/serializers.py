@@ -100,10 +100,11 @@ class DispensingLogSerializer(serializers.ModelSerializer):
 
 class FeedingExecutionSerializer(serializers.ModelSerializer):
     section = SectionSerializer(read_only=True)
-    
+    meal_period = serializers.ChoiceField(choices=FeedingExecution.MEAL_PERIOD_CHOICES, read_only=True)
+
     class Meta:
         model = FeedingExecution
-        fields = ['execution_id', 'section', 'actual_dispensed_kg_total', 'start_time', 'end_time']
+        fields = ['execution_id', 'section', 'actual_dispensed_kg_total', 'meal_period', 'start_time', 'end_time']
 
 
 # ---------- НОВЫЙ СЕРИАЛИЗАТОР ДЛЯ НАСТРОЕК ----------

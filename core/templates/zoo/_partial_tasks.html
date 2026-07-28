@@ -119,29 +119,29 @@
 {% include 'zoo/_pagination.html' %}
 
 <script>
-// Блокируем выбор оператора, уже назначенного на выбранный план
-// (один оператор не может получить одно и то же задание дважды).
-(function () {
-    var planSelect = document.getElementById('planSelect');
-    var opSelect = document.querySelector('select[name="operator"]');
-    if (!planSelect || !opSelect) return;
+    // Подсказка: по умолчанию блокируем выбор оператора, уже назначенного на выбранный план.
+    // Бэкенд дублирование не запрещает, поэтому здесь только UX-подсказка.
+    (function () {
+        var planSelect = document.getElementById('planSelect');
+        var opSelect = document.querySelector('select[name="operator"]');
+        if (!planSelect || !opSelect) return;
 
-    var assignedByPlan = JSON.parse(document.getElementById('assignedByPlanData').textContent);
+        var assignedByPlan = JSON.parse(document.getElementById('assignedByPlanData').textContent);
 
-    function syncOperators() {
-        var planId = planSelect.value;
-        var assigned = assignedByPlan[planId] || [];
-        Array.prototype.forEach.call(opSelect.options, function (opt) {
-            if (!opt.value) return;
-            opt.disabled = assigned.indexOf(opt.value) !== -1;
-        });
-        if (assigned.indexOf(opSelect.value) !== -1) {
-            opSelect.value = '';
+        function syncOperators() {
+            var planId = planSelect.value;
+            var assigned = assignedByPlan[planId] || [];
+            Array.prototype.forEach.call(opSelect.options, function (opt) {
+                if (!opt.value) return;
+                opt.disabled = assigned.indexOf(opt.value) !== -1;
+            });
+            if (assigned.indexOf(opSelect.value) !== -1) {
+                opSelect.value = '';
+            }
         }
-    }
 
-    planSelect.addEventListener('change', syncOperators);
-    syncOperators();
-})();
+        planSelect.addEventListener('change', syncOperators);
+        syncOperators();
+    })();
 </script>
 {{ assigned_by_plan|json_script:"assignedByPlanData" }}

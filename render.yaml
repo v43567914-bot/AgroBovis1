@@ -16,7 +16,25 @@ services:
         fromDatabase:
           name: agrobovis-db
           property: connectionString
-    preDeployCommand: python manage.py migrate --noinput && python manage.py collectstatic --noinput
+    preDeployCommand: |
+      python - <<'PY'
+      import os, time, socket
+      import dj_database_url
+      url = os.environ.get('DATABASE_URL')
+      if url:
+          config = dj_database_url.parse(url)
+          host = config.get('HOST')
+          port = int(config.get('PORT', 5432))
+          print(f'Waiting for PostgreSQL at {host}:{port} ...')
+          for _ in range(30):
+              try:
+                  with socket.create_connection((host, port), timeout=2):
+                      break
+              except OSError:
+                  time.sleep(1)
+      PY
+      python manage.py migrate --noinput
+      python manage.py collectstatic --noinput
 
 databases:
   - name: agrobovis-db

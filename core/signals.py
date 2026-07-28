@@ -10,6 +10,7 @@ from .models import (
     IndividualMilkYield, MilkTestDay, AnimalMove, RecipeIngredient, DailyPlan,
     AnimalGroups,
 )
+from django.db.models import Q
 
 
 @receiver(post_save, sender=VeterinaryTask)
@@ -64,8 +65,6 @@ def recompute_feed_forecast(sender, instance, created, **kwargs):
     if not batch:
         return
 
-    # Списываем/пополняем остаток партии только при создании проводки,
-    # чтобы не вычитать повторно при редактировании транзакции.
     if created:
         if instance.operation == 'OUT':
             batch.remaining_kg = max(Decimal('0'), batch.remaining_kg - instance.quantity_kg)
@@ -76,6 +75,26 @@ def recompute_feed_forecast(sender, instance, created, **kwargs):
         elif instance.operation == 'LOSS':
             batch.remaining_kg = max(Decimal('0'), batch.remaining_kg - instance.quantity_kg)
             batch.save(update_fields=['remaining_kg'])
+    else:
+        old = InventoryTransaction.objects.filter(pk=instance.pk).first()
+        if old:
+            if old.operation == instance.operation:
+                delta = instance.quantity_kg - old.quantity_kg
+                if instance.operation in ('OUT', 'LOSS'):
+                    batch.remaining_kg = max(Decimal('0'), batch.remaining_kg - delta)
+                elif instance.operation == 'IN':
+                    batch.remaining_kg = batch.remaining_kg + delta
+                batch.save(update_fields=['remaining_kg'])
+            else:
+                if old.operation == 'IN':
+                    batch.remaining_kg = max(Decimal('0'), batch.remaining_kg - old.quantity_kg)
+                elif old.operation in ('OUT', 'LOSS'):
+                    batch.remaining_kg = batch.remaining_kg + old.quantity_kg
+                if instance.operation == 'IN':
+                    batch.remaining_kg = batch.remaining_kg + instance.quantity_kg
+                elif instance.operation in ('OUT', 'LOSS'):
+                    batch.remaining_kg = max(Decimal('0'), batch.remaining_kg - instance.quantity_kg)
+                batch.save(update_fields=['remaining_kg'])
 
     feed = batch.feed
     from django.db.models import Sum
@@ -83,7 +102,7 @@ def recompute_feed_forecast(sender, instance, created, **kwargs):
     today = date.today()
     week_ago = today - timedelta(days=7)
     agg = InventoryTransaction.objects.filter(
-        batch__feed=feed, operation='OUT', timestamp__gte=week_ago
+        batch__feed=feed, operation__in=['OUT', 'LOSS'], timestamp__gte=week_ago
     ).aggregate(total_out=Sum('quantity_kg'))
     total_out = agg['total_out'] or 0
     daily = (float(total_out) / 7) if total_out else 0.0
@@ -97,8 +116,8 @@ def recompute_feed_forecast(sender, instance, created, **kwargs):
         level = 'warning'
     InventoryForecast.objects.update_or_create(
         feed=feed,
+        forecast_date=today,
         defaults={
-            'forecast_date': today,
             'current_stock_kg': current,
             'daily_consumption_kg': daily,
             'days_until_depletion': days,
@@ -152,15 +171,25 @@ def release_mixer_on_completion(sender, instance, **kwargs):
     mixer = instance.mixer
     if not mixer:
         return
-    # Миксер может быть общим для нескольких операторов на один план.
-    # Освобождаем его только когда ни у одного активного задания
-    # (pending/in_progress) он больше не используется. Проверка не зависит
-    # от того, кем именно зарезервирован миксер, — иначе при назначении
-    # второго задания (которое не переписывает reserved_by_task) миксер
-    # навсегда оставался бы занят завершённым первым заданием.
     other_active = TaskAssignment.objects.filter(
         mixer=mixer, status__in=['pending', 'in_progress']
     ).exclude(pk=instance.pk).exists()
+    if other_active:
+        return
+    mixer.is_reserved = False
+    mixer.reserved_until = None
+    mixer.reserved_by_task = None
+    mixer.save(update_fields=['is_reserved', 'reserved_until', 'reserved_by_task'])
+
+
+@receiver(post_delete, sender=TaskAssignment)
+def release_mixer_on_delete(sender, instance, **kwargs):
+    mixer = instance.mixer
+    if not mixer:
+        return
+    other_active = TaskAssignment.objects.filter(
+        mixer=mixer, status__in=['pending', 'in_progress']
+    ).exists()
     if other_active:
         return
     mixer.is_reserved = False
@@ -176,8 +205,8 @@ def recipe_ingredient_changed(sender, instance, **kwargs):
     Изменение рецепта (добавление/удаление ингредиента или
     правка kg_per_head_per_day) пересчитывает plan_ingredients у всех
     будущих планов на этот рецепт. Завершённые/отменённые задания
-    и планы с прошедшей датой не трогаем, чтобы не искажать
-    исторические отчёты по отклонениям."""
+    не трогаем, но если у плана есть активные pending/in_progress задачи —
+    пересчитываем, даже если есть и завершённые."""
     recipe = instance.recipe
     if not recipe:
         return
@@ -185,7 +214,7 @@ def recipe_ingredient_changed(sender, instance, **kwargs):
     plans = (
         DailyPlan.objects
         .filter(recipe=recipe, date__gte=today)
-        .exclude(tasks__status__in=['completed', 'cancelled'])
+        .filter(Q(tasks__status__in=['pending', 'in_progress']) | Q(tasks__isnull=True))
         .distinct()
     )
     for plan in plans:

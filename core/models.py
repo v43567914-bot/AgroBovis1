@@ -511,15 +511,6 @@ class TaskAssignment(models.Model):
         db_table = 'task_assignments'
         verbose_name = 'Задание оператору'
         verbose_name_plural = 'Задания операторам'
-        # Несколько операторов могут быть назначены на один план, поэтому
-        # уникальность — по паре (план, оператор): один оператор не может
-        # получить одно и то же задание дважды, но разные операторы — могут.
-        constraints = [
-            models.UniqueConstraint(
-                fields=['plan', 'operator'],
-                name='unique_plan_operator_taskassignment',
-            ),
-        ]
 
     def __str__(self):
         return f"{self.plan} - {self.operator_name} ({self.get_status_display()})"
@@ -653,9 +644,6 @@ class DispensingLog(models.Model):
     planned_kg = models.DecimalField(max_digits=10, decimal_places=1, verbose_name='План (кг)')
     actual_kg = models.DecimalField(max_digits=10, decimal_places=1, verbose_name='Фактически загружено (кг)')
     timestamp = models.DateTimeField(verbose_name='Время загрузки', auto_now_add=True)
-    image = models.ImageField(upload_to='dispensing_images/', null=True, blank=True, verbose_name='Фото')
-    video = models.FileField(upload_to='dispensing_videos/', null=True, blank=True, verbose_name='Видео')
-    notes = models.TextField(verbose_name='Примечания', blank=True)
     operator_confirmed = models.BooleanField(default=False, verbose_name='Подтверждено оператором')
 
     # Источник фактической загрузки: ввод оператора, весовой терминал миксера
@@ -693,6 +681,13 @@ class DispensingLog(models.Model):
 
 
 class FeedingExecution(models.Model):
+    MEAL_PERIOD_CHOICES = [
+        ('morning', 'Утро'),
+        ('day', 'День'),
+        ('evening', 'Вечер'),
+        ('unknown', '—'),
+    ]
+
     execution_id = models.BigAutoField(primary_key=True, verbose_name='ID исполнения')
     task = models.ForeignKey(
         TaskAssignment,
@@ -707,6 +702,12 @@ class FeedingExecution(models.Model):
         verbose_name='Секция'
     )
     actual_dispensed_kg_total = models.DecimalField(max_digits=10, decimal_places=1, verbose_name='Общий вес смеси (кг)')
+    meal_period = models.CharField(
+        max_length=20,
+        choices=MEAL_PERIOD_CHOICES,
+        default='unknown',
+        verbose_name='Приём кормления'
+    )
     start_time = models.DateTimeField(verbose_name='Начало раздачи')
     end_time = models.DateTimeField(verbose_name='Окончание раздачи')
 
@@ -836,6 +837,9 @@ class InventoryForecast(models.Model):
         verbose_name = 'Прогноз запасов'
         verbose_name_plural = 'Прогнозы запасов'
         ordering = ['forecast_date']
+        constraints = [
+            models.UniqueConstraint(fields=['feed', 'forecast_date'], name='unique_forecast_feed_date'),
+        ]
     
     def __str__(self):
         return f"{self.feed.feed_name} - {self.forecast_date} ({self.alert_level})"

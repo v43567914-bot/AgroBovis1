@@ -184,36 +184,8 @@ def compute_task_metrics(task):
     }
 
 
-def decode_base64_file(data):
-    """Декодирует data-URL (например, 'data:image/jpeg;base64,....') в ContentFile.
 
-    Используется офлайн-синхронизацией, когда мобильное приложение шлёт
-    фото/видео в виде base64 внутри JSON. Возвращает None при отсутствии/ошибке."""
-    if not data:
-        return None
-    if isinstance(data, str) and ';base64,' in data:
-        header, b64 = data.split(';base64,', 1)
-        if 'image/png' in header:
-            ext = 'png'
-        elif 'image/jpeg' in header:
-            ext = 'jpg'
-        elif 'video/mp4' in header:
-            ext = 'mp4'
-        else:
-            ext = 'bin'
-    else:
-        b64 = data
-        ext = 'bin'
-    try:
-        decoded = base64.b64decode(b64)
-    except (binascii.Error, ValueError, TypeError):
-        return None
-    if not decoded:
-        return None
-    return ContentFile(decoded, name=f'{uuid.uuid4().hex}.{ext}')
-
-
-def process_task_report(task, data, user=None, image=None, video=None,
+def process_task_report(task, data, user=None,
                         source='operator', operator_confirmed=False,
                         complete=True, terminal_id=''):
     """Общая обработка отчёта о кормораздаче по заданию.
@@ -305,8 +277,6 @@ def process_task_report(task, data, user=None, image=None, video=None,
                     feed=feed,
                     planned_kg=planned_kg,
                     actual_kg=actual_kg,
-                    image=image,
-                    video=video,
                     source=source,
                     operator_confirmed=operator_confirmed,
                     terminal_id=terminal_id,
@@ -323,10 +293,15 @@ def process_task_report(task, data, user=None, image=None, video=None,
             task.started_at = timezone.now()
             task.save(update_fields=['started_at'])
 
+        meal_period = 'unknown'
+        if task.plan and task.plan.schedule:
+            meal_period = task.plan.schedule.meal_period
+
         FeedingExecution.objects.create(
             task=task,
             section=task.plan.section,
             actual_dispensed_kg_total=total_actual_kg,
+            meal_period=meal_period,
             start_time=task.started_at,
             end_time=timezone.now(),
         )
@@ -404,6 +379,8 @@ class RegisterDeviceView(APIView):
         platform = request.data.get('platform', 'android')
         operator_name = request.data.get('operator_name', '')
         device_id = request.data.get('device_id') or request.data.get('tablet_id') or ''
+        if not device_id:
+            return Response({'error': 'device_id или tablet_id обязательны'}, status=400)
 
         device, created = Device.objects.update_or_create(
             device_id=device_id,
@@ -653,7 +630,7 @@ class CurrentFeedingTaskView(APIView):
         try:
             task = TaskAssignment.objects.filter(
                 operator=user,
-                status='pending'
+                status__in=['pending', 'in_progress']
             ).select_related(
                 'plan', 'plan__recipe', 'plan__section'
             ).prefetch_related(
@@ -713,11 +690,6 @@ class TaskReportView(APIView):
         # приложение шлёт component_loads как словарь {ingredient_id: actual_kg},
         # а process_task_report ожидает список объектов
         # [{"ingredient_id": ..., "actual_kg": ...}]. Приводим к списку.
-        import sys
-        # Краткий лог без дампа полного тела запроса (может содержать
-        # base64-изображения/видео — их печать в stderr бесполезна и шумна).
-        print(f"[report] task_id={task_id} status={task.status!r} "
-              f"files={list(request.FILES.keys())}", file=sys.stderr)
         data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
         component_loads = data.get('component_loads')
         if isinstance(component_loads, dict):
@@ -735,13 +707,9 @@ class TaskReportView(APIView):
         if 'distributed_kg' not in data and 'distributedKg' in data:
             data['distributed_kg'] = data['distributedKg']
 
-        report_image = request.FILES.get('image')
-        report_video = request.FILES.get('video')
-
         try:
             result = process_task_report(
                 task, data, user=user,
-                image=report_image, video=report_video,
                 source='operator', operator_confirmed=False,
             )
         except PermissionError as e:
@@ -751,11 +719,15 @@ class TaskReportView(APIView):
         except Exception as e:
             return Response({'error': str(e)}, status=500)
 
-        return Response({
+        payload = {
             'success': True,
-            'report_id': task.task_id,
+            'report_id': result.get('report_id', task.task_id),
             'message': 'Отчёт успешно отправлен',
-        }, status=201)
+        }
+        if result.get('already_completed'):
+            payload['already_completed'] = True
+            payload['message'] = 'Задание уже завершено ранее'
+        return Response(payload, status=201 if not result.get('already_completed') else 200)
 
 class FeedingSettingsView(APIView):
     permission_classes = [OperatorPermission]  # ИЗМЕНЕНО
@@ -881,11 +853,13 @@ class StartFeedingTaskView(APIView):
                 })
                 total += float(ing.planned_kg_per_mix)
 
+            meal_period = task.plan.schedule.meal_period if task.plan and task.plan.schedule else None
             return Response({
                 'id': task.task_id,
                 'status': task.status,
                 'plan_id': plan.plan_id,
                 'section_name': plan.section.section_name,
+                'meal_period': meal_period,
                 'total_weight_kg': round(total, 2),
                 'items': items,
             })
@@ -930,9 +904,6 @@ class OfflineReportSyncView(APIView):
                 })
                 continue
 
-            image = decode_base64_file(item.get('image_base64'))
-            video = decode_base64_file(item.get('video_base64'))
-
             task_id = item.get('task_id')
             try:
                 task = TaskAssignment.objects.select_related(
@@ -956,7 +927,6 @@ class OfflineReportSyncView(APIView):
             try:
                 process_task_report(
                     task, item, user=user,
-                    image=image, video=video,
                     source='operator', operator_confirmed=False,
                 )
                 queued.status = 'done'
@@ -1368,7 +1338,7 @@ class DashboardPageView(ZootechnicianRequiredMixin, TemplateView):
         context['overdue_tasks'] = TaskAssignment.objects.filter(
             status='pending',
             assigned_at__lte=overdue_limit
-        ).select_related('plan__recipe')
+        ).select_related('plan__recipe', 'operator', 'mixer')
 
         operator_performance = OperatorPerformance.objects.select_related('operator').all()
         operator_performance_data = []
@@ -1858,9 +1828,9 @@ class FeedingTasksPageView(TabbedPageMixin, ZootechnicianRequiredMixin, View):
         tab = self._tab(request)
         today = date.today()
 
-        # Один план может быть назначен нескольким операторам, поэтому
-        # показываем ВСЕ планы на сегодня и помечаем уже назначенных
-        # операторов (чтобы форма блокировала повторное назначение).
+        # Один план может быть назначен нескольким операторам,
+        # поэтому показываем ВСЕ планы на сегодня и помечаем уже назначенных
+        # операторов (форма блокирует повторный выбор того же оператора для плана).
         assigned = TaskAssignment.objects.filter(
             plan__date=today
         ).values_list('plan_id', 'operator__username')
@@ -1872,7 +1842,7 @@ class FeedingTasksPageView(TabbedPageMixin, ZootechnicianRequiredMixin, View):
         ).order_by('schedule__time_of_day')
         tasks_page = paginate(
             TaskAssignment.objects.all().select_related(
-                'plan', 'plan__section', 'plan__recipe', 'mixer'
+                'plan', 'plan__section', 'plan__recipe', 'mixer', 'operator'
             ).order_by('-assigned_at'),
             request,
         )
@@ -1938,13 +1908,6 @@ class FeedingTasksPageView(TabbedPageMixin, ZootechnicianRequiredMixin, View):
                 operator_user = User.objects.filter(username=operator_name, role='operator').first()
                 if not operator_user:
                     messages.error(request, "Оператор '%s' не найден или не имеет роли 'operator'." % operator_name)
-                    return redirect('tasks')
-
-                if TaskAssignment.objects.filter(plan=plan, operator=operator_user).exists():
-                    messages.error(
-                        request,
-                        "Оператор '%s' уже назначен на этот план." % operator_name
-                    )
                     return redirect('tasks')
 
                 mixer = Mixer.objects.select_for_update().filter(pk=int(mixer_id)).first() if mixer_id else None

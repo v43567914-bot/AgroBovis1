@@ -99,6 +99,7 @@
                             </table>
                             {% if task.execution %}
                             <p><strong>Время раздачи:</strong> {{ task.execution.start_time|date:"H:i" }} – {{ task.execution.end_time|date:"H:i" }}</p>
+                            <p><strong>Приём кормления:</strong> {{ task.execution.get_meal_period_display }}</p>
                             {% endif %}
                         </div>
                     </td>

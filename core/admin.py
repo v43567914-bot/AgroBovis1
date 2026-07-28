@@ -129,8 +129,8 @@ class DispensingLogAdmin(admin.ModelAdmin):
 
 @admin.register(FeedingExecution)
 class FeedingExecutionAdmin(admin.ModelAdmin):
-    list_display = ['execution_id', 'task', 'section', 'actual_dispensed_kg_total', 'start_time', 'end_time']
-    list_filter = ['section', 'start_time']
+    list_display = ['execution_id', 'task', 'section', 'actual_dispensed_kg_total', 'meal_period', 'start_time', 'end_time']
+    list_filter = ['section', 'meal_period', 'start_time']
 
 
 @admin.register(FeedBunkResidue)
