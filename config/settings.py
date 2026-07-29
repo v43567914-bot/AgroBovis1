@@ -23,13 +23,15 @@ LOGIN_REDIRECT_URL = '/dashboard/'
 # ALLOWED_HOSTS: через env (через запятую) либо дефолтный список для прод-режима.
 _env_allowed = os.environ.get('DJANGO_ALLOWED_HOSTS')
 _default_allowed = [
-    'localhost',
-    '127.0.0.1',
-    '192.168.100.11',
-    '192.168.43.1',
-    'api.agrobovis.ru',
-    'web.agrobovis.ru',
-]
+        'localhost',
+        '127.0.0.1',
+        '192.168.100.11',
+        '192.168.43.1',
+        'api.agrobovis.ru',
+        'web.agrobovis.ru',
+        'agrobovis-web.onrender.com',
+        '.onrender.com',
+    ]
 if DEBUG:
     ALLOWED_HOSTS = ['*']
     SECURE_HSTS_SECONDS = 0

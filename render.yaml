@@ -9,7 +9,7 @@ services:
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_ALLOWED_HOSTS
-        value: agrobovis-web.onrender.com
+        value: agrobovis-web.onrender.com,.onrender.com,localhost,127.0.0.1,api.agrobovis.ru,web.agrobovis.ru
       - key: DJANGO_DEBUG
         value: "False"
       - key: DATABASE_URL
